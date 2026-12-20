@@ -263,7 +263,26 @@ async function runTests() {
     });
     assert.equal(noCsrfRes.status, 403, "Mutation without CSRF token must return 403");
 
-    // Public submission -> keyword block -> duplicate -> admin moderation
+    // Public submission (minimalist: no nickname, valid PNG data URI) -> keyword block -> duplicate -> admin moderation
+    const validPng1x1 =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    const spoofedPng =
+      "data:image/png;base64," + Buffer.from("<script>alert(1)</script>").toString("base64");
+
+    const badImgSub = await fetch(`${BASE_URL}/api/public/submissions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Forwarded-For": "198.51.100.76",
+      },
+      body: JSON.stringify({
+        category: "心事傾訴",
+        content: "夾帶偽造圖片標頭的惡意測試內容。",
+        imageUrl: spoofedPng,
+      }),
+    });
+    assert.equal(badImgSub.status, 400, "Spoofed image magic bytes must be rejected");
+
     const pubSub1 = await fetch(`${BASE_URL}/api/public/submissions`, {
       method: "POST",
       headers: {
@@ -271,9 +290,9 @@ async function runTests() {
         "X-Forwarded-For": "198.51.100.77",
       },
       body: JSON.stringify({
-        nickname: "夜貓子",
         category: "心事傾訴",
         content: "這是一則正常且真誠的測試匿名投稿內容。",
+        imageUrl: validPng1x1,
       }),
     });
     assert.equal(pubSub1.status, 201);

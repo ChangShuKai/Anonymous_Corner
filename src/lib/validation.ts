@@ -19,13 +19,49 @@ export function isSafeImageUrl(url: string): boolean {
       return false;
     }
   }
-  // Allow only raster data URIs (explicitly forbid SVG/HTML scripts)
-  if (
-    /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(
-      trimmed
-    )
-  ) {
-    return trimmed.length <= 2 * 1024 * 1024;
+  // Allow only raster data URIs with verified image magic bytes (forbid SVG/HTML)
+  const dataMatch = trimmed.match(
+    /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/i
+  );
+  if (dataMatch) {
+    const mimeSub = dataMatch[1].toLowerCase();
+    const b64 = dataMatch[2];
+    if (b64.length > 2_200_000) return false;
+    const head = Buffer.from(b64.slice(0, 24), "base64");
+    if (mimeSub === "png") {
+      return (
+        head.length >= 4 &&
+        head[0] === 0x89 &&
+        head[1] === 0x50 &&
+        head[2] === 0x4e &&
+        head[3] === 0x47
+      );
+    }
+    if (mimeSub === "jpeg" || mimeSub === "jpg") {
+      return (
+        head.length >= 3 &&
+        head[0] === 0xff &&
+        head[1] === 0xd8 &&
+        head[2] === 0xff
+      );
+    }
+    if (mimeSub === "gif") {
+      return (
+        head.length >= 4 &&
+        head[0] === 0x47 &&
+        head[1] === 0x49 &&
+        head[2] === 0x46 &&
+        head[3] === 0x38
+      );
+    }
+    if (mimeSub === "webp") {
+      return (
+        head.length >= 12 &&
+        head.subarray(0, 4).toString("ascii") === "RIFF" &&
+        head.subarray(8, 12).toString("ascii") === "WEBP"
+      );
+    }
+    return false;
   }
   return false;
 }
@@ -33,8 +69,8 @@ export function isSafeImageUrl(url: string): boolean {
 export const safeImageUrlSchema = z
   .string()
   .trim()
-  .max(2000000)
-  .refine(isSafeImageUrl, "圖片網址格式不安全或不受支援");
+  .max(2_300_000)
+  .refine(isSafeImageUrl, "圖片格式不安全或超過大小限制");
 
 export const loginSchema = z.object({
   email: z.string().trim().email().max(160),
