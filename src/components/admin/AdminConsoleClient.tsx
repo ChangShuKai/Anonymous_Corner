@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
   FileText,
   Home,
   Image as ImageIcon,
@@ -14,6 +15,7 @@ import {
   LogOut,
   Megaphone,
   Menu,
+  RefreshCw,
   Settings,
   Shield,
   ShieldAlert,
@@ -103,6 +105,7 @@ export default function AdminConsoleClient({
 }) {
   const router = useRouter();
   const [activeModule, setActiveModule] = useState<AdminModuleKey>("dashboard");
+  const [submissionsTab, setSubmissionsTab] = useState<string>("pending_reply");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -295,7 +298,16 @@ export default function AdminConsoleClient({
             </h1>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <a
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 transition"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">預覽前台</span>
+            </a>
             <div className="hidden sm:flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               <span>{initialAdmin.email}</span>
@@ -321,11 +333,18 @@ export default function AdminConsoleClient({
             <DashboardView
               adminFetch={adminFetch}
               notify={notify}
-              onNavigate={setActiveModule}
+              onNavigate={(mod, tab) => {
+                if (tab) setSubmissionsTab(tab);
+                setActiveModule(mod);
+              }}
             />
           )}
           {activeModule === "submissions" && (
-            <SubmissionsModule adminFetch={adminFetch} notify={notify} />
+            <SubmissionsModule
+              adminFetch={adminFetch}
+              notify={notify}
+              initialTab={submissionsTab}
+            />
           )}
           {activeModule === "homepage" && (
             <HomepageModule adminFetch={adminFetch} notify={notify} />
@@ -386,23 +405,26 @@ function DashboardView({
 }: {
   adminFetch: AdminFetchFn;
   notify: NotifyFn;
-  onNavigate: (mod: AdminModuleKey) => void;
+  onNavigate: (mod: AdminModuleKey, submissionTab?: string) => void;
 }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await adminFetch<DashboardData>("/api/admin/dashboard");
-        setData(res);
-      } catch (err) {
-        notify("error", err instanceof Error ? err.message : "載入儀表板失敗");
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await adminFetch<DashboardData>("/api/admin/dashboard");
+      setData(res);
+    } catch (err) {
+      notify("error", err instanceof Error ? err.message : "載入儀表板失敗");
+    } finally {
+      setLoading(false);
+    }
   }, [adminFetch, notify]);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
 
   if (loading || !data) {
     return (
@@ -417,27 +439,43 @@ function DashboardView({
     {
       label: "待回覆投稿",
       value: data.counts.pending_reply,
+      tab: "pending_reply",
       accent: "text-amber-600 bg-amber-50 border-amber-200",
     },
     {
       label: "排隊中",
       value: data.counts.queued,
+      tab: "queued",
       accent: "text-sky-600 bg-sky-50 border-sky-200",
     },
     {
       label: "已發布",
       value: data.counts.published,
+      tab: "published",
       accent: "text-emerald-600 bg-emerald-50 border-emerald-200",
     },
     {
       label: "已攔截 / 重複",
       value: data.counts.blocked + data.counts.duplicate,
+      tab: "blocked",
       accent: "text-rose-600 bg-rose-50 border-rose-200",
     },
   ];
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-slate-500">點擊下方數據卡片可直接切換至對應投稿分頁</p>
+        <button
+          type="button"
+          onClick={() => void loadDashboard()}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          重新整理
+        </button>
+      </div>
+
       {(data.counts.pending_reply > 0 ||
         data.failedLogins24h > 0 ||
         data.initialPasswordEnvStillSet) && (
@@ -453,7 +491,7 @@ function DashboardView({
                 則匿名投稿等待審核回覆。
                 <button
                   type="button"
-                  onClick={() => onNavigate("submissions")}
+                  onClick={() => onNavigate("submissions", "pending_reply")}
                   className="ml-2 font-semibold text-indigo-700 underline"
                 >
                   前往處理
@@ -482,13 +520,15 @@ function DashboardView({
       {/* Key Metrics */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {statCards.map((c) => (
-          <div
+          <button
             key={c.label}
-            className={`rounded-2xl border p-5 shadow-xs ${c.accent}`}
+            type="button"
+            onClick={() => onNavigate("submissions", c.tab)}
+            className={`text-left rounded-2xl border p-5 shadow-xs hover:shadow-md transition ${c.accent}`}
           >
             <div className="text-xs font-semibold opacity-80">{c.label}</div>
             <div className="mt-2 text-3xl font-extrabold">{c.value}</div>
-          </div>
+          </button>
         ))}
       </div>
 

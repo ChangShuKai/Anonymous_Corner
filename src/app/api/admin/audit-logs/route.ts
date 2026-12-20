@@ -8,6 +8,7 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
   const action = (searchParams.get("action") || "").trim().slice(0, 80);
+  const q = (searchParams.get("q") || "").trim().slice(0, 100);
   const page = Math.max(1, Number(searchParams.get("page") || "1") || 1);
   const limit = 30;
   const offset = (page - 1) * limit;
@@ -18,6 +19,14 @@ export async function GET(req: Request) {
   if (action && action !== "ALL") {
     params.push(action);
     conditions.push(`action = $${params.length}`);
+  }
+
+  if (q) {
+    params.push(`%${q}%`);
+    const pIdx = params.length;
+    conditions.push(
+      `(COALESCE(actor_email, '') ILIKE $${pIdx} OR ip_address ILIKE $${pIdx} OR action ILIKE $${pIdx})`
+    );
   }
 
   const whereClause =

@@ -18,9 +18,10 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
   const tab = searchParams.get("tab") || "pending_reply";
+  const category = (searchParams.get("category") || "").trim().slice(0, 40);
   const q = (searchParams.get("q") || "").trim().slice(0, 100);
   const page = Math.max(1, Number(searchParams.get("page") || "1") || 1);
-  const limit = 25;
+  const limit = 20;
   const offset = (page - 1) * limit;
 
   if (!ALLOWED_TABS.has(tab)) {
@@ -35,6 +36,11 @@ export async function GET(req: Request) {
     conditions.push(`status = $${params.length}`);
   }
 
+  if (category && category !== "ALL") {
+    params.push(category);
+    conditions.push(`category = $${params.length}`);
+  }
+
   if (q) {
     params.push(`%${q}%`);
     const pIdx = params.length;
@@ -46,7 +52,7 @@ export async function GET(req: Request) {
   const whereClause =
     conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-  const [listRes, countsRes] = await Promise.all([
+  const [listRes, totalFilteredRes, countsRes] = await Promise.all([
     query(
       `SELECT id, tracking_code, nickname, category, content, status,
               admin_reply, moderation_note, block_reason, image_url,
@@ -56,6 +62,10 @@ export async function GET(req: Request) {
        ORDER BY created_at DESC
        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, limit, offset]
+    ),
+    query<{ cnt: string }>(
+      `SELECT COUNT(*)::text AS cnt FROM submissions ${whereClause}`,
+      params
     ),
     query<{ status: string; cnt: string }>(
       `SELECT status, COUNT(*)::text AS cnt FROM submissions GROUP BY status`
@@ -79,6 +89,8 @@ export async function GET(req: Request) {
 
   return NextResponse.json({
     items: listRes.rows,
+    totalFiltered: Number(totalFilteredRes.rows[0]?.cnt ?? "0"),
+    pageSize: limit,
     tabCounts,
     page,
   });

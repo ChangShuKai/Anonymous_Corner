@@ -7,7 +7,6 @@ import {
   Loader2,
   Megaphone,
   MessageSquareHeart,
-  Search,
   Send,
   X,
 } from "lucide-react";
@@ -85,7 +84,6 @@ async function compressImageToDataUrl(file: File): Promise<string> {
     throw new Error("圖片原始檔案不可超過 10 MB");
   }
 
-  // Preserve animated/small GIF directly if under 1.5 MB
   if (file.type === "image/gif") {
     if (file.size > 1_500_000) {
       throw new Error("GIF 檔案不可超過 1.5 MB");
@@ -156,21 +154,9 @@ export default function PublicHomeClient({
   const [submitResult, setSubmitResult] = useState<{
     type: "success" | "error";
     message: string;
-    trackingCode?: string;
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const [lookupCode, setLookupCode] = useState("");
-  const [lookupLoading, setLookupLoading] = useState(false);
-  const [lookupError, setLookupError] = useState<string | null>(null);
-  const [lookupData, setLookupData] = useState<{
-    trackingCode: string;
-    category: string;
-    statusLabel: string;
-    adminReply: string | null;
-    createdAt: string;
-  } | null>(null);
 
   async function handlePhotoSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -227,8 +213,7 @@ export default function PublicHomeClient({
       } else {
         setSubmitResult({
           type: "success",
-          message: json.message || "已成功送出投稿",
-          trackingCode: json.trackingCode,
+          message: json.message || "已收到你的匿名投稿，感謝你的分享。",
         });
         setContent("");
         clearPhoto();
@@ -240,28 +225,6 @@ export default function PublicHomeClient({
       });
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function handleLookup(e: React.FormEvent) {
-    e.preventDefault();
-    setLookupLoading(true);
-    setLookupError(null);
-    setLookupData(null);
-    try {
-      const res = await fetch(
-        `/api/public/submissions/lookup?code=${encodeURIComponent(lookupCode.trim())}`
-      );
-      const json = await res.json();
-      if (!res.ok) {
-        setLookupError(json.error || "查詢失敗");
-      } else {
-        setLookupData(json);
-      }
-    } catch {
-      setLookupError("查詢失敗，請稍後再試");
-    } finally {
-      setLookupLoading(false);
     }
   }
 
@@ -280,12 +243,9 @@ export default function PublicHomeClient({
               {site.site_name}
             </span>
           </div>
-          <nav className="flex items-center gap-4 text-xs font-medium text-neutral-600 sm:text-sm">
+          <nav className="flex items-center gap-5 text-xs font-medium text-neutral-600 sm:text-sm">
             <a href="#submit-section" className="hover:text-neutral-900 transition">
               投稿
-            </a>
-            <a href="#lookup-section" className="hover:text-neutral-900 transition">
-              查詢
             </a>
             <a href="#wall-section" className="hover:text-neutral-900 transition">
               匿名牆
@@ -298,7 +258,7 @@ export default function PublicHomeClient({
         {/* Minimalist Intro + Submission Card */}
         <section
           id="submit-section"
-          className="mx-auto max-w-2xl px-4 pt-10 pb-8 sm:px-6 sm:pt-14"
+          className="mx-auto max-w-2xl px-4 pt-10 pb-12 sm:px-6 sm:pt-14"
         >
           <div className="mb-8 text-center space-y-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-neutral-900 sm:text-3xl">
@@ -309,7 +269,6 @@ export default function PublicHomeClient({
             </p>
           </div>
 
-          {/* Announcements (minimalist pill banners) */}
           {homepage.show_announcements && announcements.length > 0 && (
             <div className="mb-6 space-y-2.5">
               {announcements.map((ann) => {
@@ -475,82 +434,11 @@ export default function PublicHomeClient({
                       ) : (
                         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                       )}
-                      <div>
-                        <p className="font-medium">{submitResult.message}</p>
-                        {submitResult.trackingCode && (
-                          <p className="mt-1.5 inline-block rounded-lg border border-emerald-200 bg-white px-2.5 py-1 font-mono text-xs">
-                            查詢代碼：{submitResult.trackingCode}
-                          </p>
-                        )}
-                      </div>
+                      <p className="font-medium">{submitResult.message}</p>
                     </div>
                   </div>
                 )}
               </form>
-            )}
-          </div>
-        </section>
-
-        {/* Minimalist Tracking Code Lookup */}
-        <section
-          id="lookup-section"
-          className="mx-auto max-w-2xl px-4 pb-12 sm:px-6"
-        >
-          <div className="rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6">
-            <form onSubmit={handleLookup} className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <span className="text-xs font-semibold text-neutral-500 shrink-0">
-                投稿進度查詢
-              </span>
-              <div className="flex flex-1 gap-2">
-                <input
-                  type="text"
-                  value={lookupCode}
-                  onChange={(e) => setLookupCode(e.target.value)}
-                  placeholder="輸入代碼例如 AC-1A2B3C4D"
-                  className="flex-1 rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-2 text-xs sm:text-sm font-mono uppercase focus:border-neutral-900 focus:bg-white focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={lookupLoading || !lookupCode.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-50 transition"
-                >
-                  {lookupLoading ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Search className="h-3.5 w-3.5" />
-                  )}
-                  查詢
-                </button>
-              </div>
-            </form>
-
-            {lookupError && (
-              <p className="mt-3 text-xs text-rose-600">{lookupError}</p>
-            )}
-
-            {lookupData && (
-              <div className="mt-4 rounded-xl border border-neutral-200 bg-neutral-50 p-4 space-y-2 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-semibold text-neutral-900">
-                    {lookupData.trackingCode}
-                  </span>
-                  <span className="rounded-full bg-neutral-900 px-2.5 py-0.5 text-xs font-medium text-white">
-                    {lookupData.statusLabel}
-                  </span>
-                </div>
-                <div className="text-xs text-neutral-500">
-                  {lookupData.category} ·{" "}
-                  {new Date(lookupData.createdAt).toLocaleString("zh-TW")}
-                </div>
-                {lookupData.adminReply && (
-                  <div className="mt-2 rounded-lg border border-neutral-200 bg-white p-3 text-xs sm:text-sm text-neutral-700">
-                    <div className="text-xs font-semibold text-neutral-900 mb-1">
-                      站方回覆
-                    </div>
-                    <p className="whitespace-pre-wrap">{lookupData.adminReply}</p>
-                  </div>
-                )}
-              </div>
             )}
           </div>
         </section>
@@ -584,8 +472,10 @@ export default function PublicHomeClient({
                         <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700">
                           {post.category}
                         </span>
-                        <span className="font-mono text-xs text-neutral-400">
-                          {post.tracking_code}
+                        <span className="text-xs text-neutral-400">
+                          {new Date(
+                            post.published_at || post.created_at
+                          ).toLocaleDateString("zh-TW")}
                         </span>
                       </div>
                       {post.image_url && (
@@ -610,14 +500,6 @@ export default function PublicHomeClient({
                           </span>
                         </div>
                       )}
-                    </div>
-                    <div className="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3 text-xs text-neutral-400">
-                      <span>匿名</span>
-                      <span>
-                        {new Date(
-                          post.published_at || post.created_at
-                        ).toLocaleDateString("zh-TW")}
-                      </span>
                     </div>
                   </article>
                 ))}

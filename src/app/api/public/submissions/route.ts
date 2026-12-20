@@ -149,8 +149,7 @@ export async function POST(req: Request) {
   return NextResponse.json(
     {
       ok: true,
-      trackingCode,
-      message: "已收到你的匿名投稿，請妥善保存查詢代碼以便追蹤進度。",
+      message: "已收到你的匿名投稿，感謝你的分享。",
     },
     { status: 201 }
   );

@@ -38,6 +38,7 @@ export async function PATCH(
     admin_reply: string | null;
     moderation_note: string | null;
     block_reason: string | null;
+    image_url: string | null;
     published_at: string | null;
   }>(`SELECT * FROM submissions WHERE id = $1 LIMIT 1`, [id]);
 
@@ -79,9 +80,10 @@ export async function PATCH(
          admin_reply = $5,
          moderation_note = $6,
          block_reason = $7,
-         status = $8,
-         published_at = $9,
-         reviewed_by = $10,
+         image_url = $8,
+         status = $9,
+         published_at = $10,
+         reviewed_by = $11,
          reviewed_at = NOW(),
          updated_at = NOW()
      WHERE id = $1
@@ -96,6 +98,7 @@ export async function PATCH(
         ? data.moderationNote
         : current.moderation_note,
       data.blockReason !== undefined ? data.blockReason : current.block_reason,
+      data.imageUrl !== undefined ? data.imageUrl : current.image_url,
       nextStatus,
       nextPublishedAt,
       auth.context.admin.email,

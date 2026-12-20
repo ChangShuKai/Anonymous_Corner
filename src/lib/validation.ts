@@ -126,6 +126,7 @@ export const adminSubmissionUpdateSchema = z.object({
   adminReply: z.string().trim().max(2000).transform(stripControlChars).nullable().optional(),
   moderationNote: z.string().trim().max(500).transform(stripControlChars).nullable().optional(),
   blockReason: z.string().trim().max(300).transform(stripControlChars).nullable().optional(),
+  imageUrl: safeImageUrlSchema.nullable().optional(),
   status: z
     .enum([
       "pending_reply",
@@ -136,6 +137,11 @@ export const adminSubmissionUpdateSchema = z.object({
       "duplicate",
     ])
     .optional(),
+});
+
+export const adminSubmissionBatchSchema = z.object({
+  ids: z.array(z.string().trim().min(1).max(80)).min(1).max(50),
+  action: z.enum(["approve", "publish", "reject", "block", "delete"]),
 });
 
 export const homepageConfigSchema = z.object({

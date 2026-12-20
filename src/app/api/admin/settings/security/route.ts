@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { recordAuditLog } from "@/lib/audit";
-import { requireAdminApi, revokeSessionById } from "@/lib/auth";
+import {
+  requireAdminApi,
+  revokeOtherAdminSessions,
+  revokeSessionById,
+} from "@/lib/auth";
 import { query } from "@/lib/db";
 import { getClientIp, getUserAgent } from "@/lib/request";
 import { securitySettingsSchema } from "@/lib/validation";
@@ -102,6 +106,23 @@ export async function DELETE(req: Request) {
   if (!auth.ok) return auth.response;
 
   const { searchParams } = new URL(req.url);
+  if (searchParams.get("revokeAllOthers") === "1") {
+    const count = await revokeOtherAdminSessions(
+      auth.context.admin.id,
+      auth.context.session.id,
+      "revoked_all_others_by_admin"
+    );
+    await recordAuditLog({
+      actorEmail: auth.context.admin.email,
+      actorId: auth.context.admin.id,
+      action: "ALL_OTHER_SESSIONS_REVOKED",
+      ipAddress: getClientIp(req),
+      userAgent: getUserAgent(req),
+      metadata: { revokedCount: count },
+    });
+    return NextResponse.json({ ok: true, revokedCount: count });
+  }
+
   const sessionId = (searchParams.get("sessionId") || "").trim();
   if (!sessionId) {
     return NextResponse.json({ error: "缺少 sessionId" }, { status: 400 });

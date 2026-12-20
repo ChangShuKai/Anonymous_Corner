@@ -297,7 +297,13 @@ async function runTests() {
     });
     assert.equal(pubSub1.status, 201);
     const pubSub1Json = await pubSub1.json();
-    assert.ok(pubSub1Json.trackingCode.startsWith("AC-"));
+    assert.equal(pubSub1Json.ok, true);
+    assert.equal(pubSub1Json.trackingCode, undefined, "Tracking code should not be exposed publicly");
+
+    const removedLookup = await fetch(
+      `${BASE_URL}/api/public/submissions/lookup?code=AC-12345678`
+    );
+    assert.equal(removedLookup.status, 404, "Progress lookup endpoint must be removed");
 
     // Blocked keyword submission
     const pubBlocked = await fetch(`${BASE_URL}/api/public/submissions`, {
@@ -351,6 +357,25 @@ async function runTests() {
       body: JSON.stringify({ action: "publish" }),
     });
     assert.equal(pubPatch.status, 200);
+
+    // Batch approve duplicate submission
+    const dupRes = await fetch(
+      `${BASE_URL}/api/admin/submissions?tab=duplicate`,
+      { headers: { Cookie: `ac_admin_sid=${sid1}` } }
+    );
+    const dupData = await dupRes.json();
+    const dupId = dupData.items[0].id;
+    const batchRes = await fetch(`${BASE_URL}/api/admin/submissions/batch`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: `ac_admin_sid=${sid1}`,
+        "X-CSRF-Token": csrf1,
+      },
+      body: JSON.stringify({ ids: [dupId], action: "approve" }),
+    });
+    assert.equal(batchRes.status, 200);
+    assert.equal((await batchRes.json()).affected, 1);
 
     // 6. Logout & verify old session is immediately invalidated
     const logoutRes = await fetch(`${BASE_URL}/api/admin/auth/logout`, {
