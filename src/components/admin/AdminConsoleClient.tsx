@@ -1,0 +1,590 @@
+"use client";
+
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  Home,
+  Image as ImageIcon,
+  Inbox,
+  LayoutDashboard,
+  Loader2,
+  LogOut,
+  Megaphone,
+  Menu,
+  Settings,
+  Shield,
+  ShieldAlert,
+  X,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  AnnouncementsModule,
+  HomepageModule,
+  ImagesModule,
+} from "./ContentModules";
+import {
+  AuditLogModule,
+  SecurityModule,
+  SiteSettingsModule,
+} from "./SettingsModules";
+import SubmissionsModule from "./SubmissionsModule";
+import type {
+  AdminFetchFn,
+  AdminModuleKey,
+  NotifyFn,
+  ToastMessage,
+} from "./types";
+
+const NAV_ITEMS: Array<{
+  key: AdminModuleKey;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { key: "dashboard", label: "儀表板", icon: LayoutDashboard },
+  { key: "submissions", label: "投稿管理", icon: Inbox },
+  { key: "homepage", label: "首頁管理", icon: Home },
+  { key: "images", label: "圖片管理", icon: ImageIcon },
+  { key: "announcements", label: "公告管理", icon: Megaphone },
+  { key: "site", label: "網站設定", icon: Settings },
+  { key: "security", label: "安全設定", icon: Shield },
+  { key: "audit", label: "操作紀錄", icon: FileText },
+];
+
+interface DashboardData {
+  counts: {
+    pending_reply: number;
+    queued: number;
+    published: number;
+    failed: number;
+    blocked: number;
+    duplicate: number;
+    total: number;
+  };
+  publishedAnnouncements: number;
+  activeImages: number;
+  activeSessions: number;
+  failedLogins24h: number;
+  initialPasswordEnvStillSet: boolean;
+  recentAudits: Array<{
+    id: string;
+    actor_email: string | null;
+    action: string;
+    ip_address: string;
+    created_at: string;
+  }>;
+  pendingPreview: Array<{
+    id: string;
+    tracking_code: string;
+    nickname: string;
+    category: string;
+    content: string;
+    status: string;
+    created_at: string;
+  }>;
+}
+
+export default function AdminConsoleClient({
+  portalSlug,
+  initialAdmin,
+  initialCsrfToken,
+}: {
+  portalSlug: string;
+  initialAdmin: {
+    id: string;
+    email: string;
+    displayName: string;
+    mustChangePassword: boolean;
+  };
+  initialCsrfToken: string;
+}) {
+  const router = useRouter();
+  const [activeModule, setActiveModule] = useState<AdminModuleKey>("dashboard");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const csrfTokenRef = useRef(initialCsrfToken);
+
+  const notify: NotifyFn = useCallback((type, text) => {
+    const id = `${Date.now()}-${Math.random()}`;
+    setToasts((prev) => [...prev, { id, type, text }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4000);
+  }, []);
+
+  const adminFetch: AdminFetchFn = useCallback(
+    async <T = unknown,>(url: string, options: RequestInit = {}): Promise<T> => {
+      const headers = new Headers(options.headers);
+      if (options.body && !headers.has("Content-Type")) {
+        headers.set("Content-Type", "application/json");
+      }
+      const method = (options.method || "GET").toUpperCase();
+      if (method !== "GET" && method !== "HEAD") {
+        headers.set("X-CSRF-Token", csrfTokenRef.current);
+      }
+
+      const res = await fetch(url, {
+        ...options,
+        headers,
+      });
+
+      if (res.status === 401) {
+        router.replace(`/${portalSlug}/login`);
+        throw new Error("登入階段已過期，請重新登入");
+      }
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.error || `請求失敗 (${res.status})`);
+      }
+      return json as T;
+    },
+    [portalSlug, router]
+  );
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/admin/auth/logout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfTokenRef.current,
+        },
+      });
+    } finally {
+      router.replace(`/${portalSlug}/login`);
+      router.refresh();
+    }
+  }
+
+  const currentNav =
+    NAV_ITEMS.find((n) => n.key === activeModule) || NAV_ITEMS[0];
+
+  return (
+    <div className="min-h-screen flex bg-slate-100 text-slate-900">
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        className={`hidden md:flex flex-col border-r border-slate-800 bg-slate-950 text-slate-100 transition-all duration-200 ${
+          sidebarCollapsed ? "w-20" : "w-64"
+        }`}
+      >
+        <div className="flex h-16 items-center justify-between border-b border-slate-800 px-4">
+          {!sidebarCollapsed && (
+            <div className="flex items-center gap-2 font-bold tracking-tight text-white">
+              <Shield className="h-5 w-5 text-indigo-400" />
+              <span className="truncate">匿名角落後台</span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((c) => !c)}
+            aria-label="收合側邊欄"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+          >
+            {sidebarCollapsed ? (
+              <ChevronRight className="h-4 w-4" />
+            ) : (
+              <ChevronLeft className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+
+        <nav className="flex-1 space-y-1 p-3">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeModule === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setActiveModule(item.key)}
+                title={item.label}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                  active
+                    ? "bg-indigo-600 text-white shadow-sm"
+                    : "text-slate-400 hover:bg-slate-900 hover:text-white"
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                {!sidebarCollapsed && (
+                  <span className="truncate">{item.label}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-slate-800 p-3">
+          <div className="rounded-xl bg-slate-900 px-3 py-2 text-[11px] text-slate-400">
+            {sidebarCollapsed ? "ZT" : "Zero-Trust Mode · Argon2id"}
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div
+            className="fixed inset-0 bg-slate-950/60"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="relative z-10 flex w-64 flex-col bg-slate-950 text-slate-100">
+            <div className="flex h-16 items-center justify-between border-b border-slate-800 px-4">
+              <div className="flex items-center gap-2 font-bold text-white">
+                <Shield className="h-5 w-5 text-indigo-400" />
+                <span>匿名角落後台</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <nav className="flex-1 space-y-1 p-3">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = activeModule === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      setActiveModule(item.key);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${
+                      active
+                        ? "bg-indigo-600 text-white"
+                        : "text-slate-400 hover:bg-slate-900 hover:text-white"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="flex flex-1 flex-col min-w-0">
+        {/* Top Status Bar */}
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden"
+              aria-label="開啟選單"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <h1 className="text-lg font-bold text-slate-900">
+              {currentNav.label}
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="hidden sm:flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <span>{initialAdmin.email}</span>
+            </div>
+            <button
+              type="button"
+              disabled={loggingOut}
+              onClick={() => void handleLogout()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 transition"
+            >
+              {loggingOut ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <LogOut className="h-3.5 w-3.5" />
+              )}
+              <span>登出</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6">
+          {activeModule === "dashboard" && (
+            <DashboardView
+              adminFetch={adminFetch}
+              notify={notify}
+              onNavigate={setActiveModule}
+            />
+          )}
+          {activeModule === "submissions" && (
+            <SubmissionsModule adminFetch={adminFetch} notify={notify} />
+          )}
+          {activeModule === "homepage" && (
+            <HomepageModule adminFetch={adminFetch} notify={notify} />
+          )}
+          {activeModule === "images" && (
+            <ImagesModule adminFetch={adminFetch} notify={notify} />
+          )}
+          {activeModule === "announcements" && (
+            <AnnouncementsModule adminFetch={adminFetch} notify={notify} />
+          )}
+          {activeModule === "site" && (
+            <SiteSettingsModule adminFetch={adminFetch} notify={notify} />
+          )}
+          {activeModule === "security" && (
+            <SecurityModule
+              adminFetch={adminFetch}
+              notify={notify}
+              onCsrfRotated={(nextToken) => {
+                csrfTokenRef.current = nextToken;
+              }}
+            />
+          )}
+          {activeModule === "audit" && (
+            <AuditLogModule adminFetch={adminFetch} notify={notify} />
+          )}
+        </main>
+      </div>
+
+      {/* Toast Stack */}
+      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm">
+        {toasts.map((t) => (
+          <div
+            key={t.id}
+            className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg ${
+              t.type === "success"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                : "border-rose-200 bg-rose-50 text-rose-900"
+            }`}
+          >
+            {t.type === "success" ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+            )}
+            <span>{t.text}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ==================== 1. 儀表板 ==================== */
+function DashboardView({
+  adminFetch,
+  notify,
+  onNavigate,
+}: {
+  adminFetch: AdminFetchFn;
+  notify: NotifyFn;
+  onNavigate: (mod: AdminModuleKey) => void;
+}) {
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await adminFetch<DashboardData>("/api/admin/dashboard");
+        setData(res);
+      } catch (err) {
+        notify("error", err instanceof Error ? err.message : "載入儀表板失敗");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [adminFetch, notify]);
+
+  if (loading || !data) {
+    return (
+      <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-16 text-sm text-slate-500">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        載入儀表板數據中...
+      </div>
+    );
+  }
+
+  const statCards = [
+    {
+      label: "待回覆投稿",
+      value: data.counts.pending_reply,
+      accent: "text-amber-600 bg-amber-50 border-amber-200",
+    },
+    {
+      label: "排隊中",
+      value: data.counts.queued,
+      accent: "text-sky-600 bg-sky-50 border-sky-200",
+    },
+    {
+      label: "已發布",
+      value: data.counts.published,
+      accent: "text-emerald-600 bg-emerald-50 border-emerald-200",
+    },
+    {
+      label: "已攔截 / 重複",
+      value: data.counts.blocked + data.counts.duplicate,
+      accent: "text-rose-600 bg-rose-50 border-rose-200",
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {(data.counts.pending_reply > 0 ||
+        data.failedLogins24h > 0 ||
+        data.initialPasswordEnvStillSet) && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-2 text-sm text-amber-950">
+          <div className="flex items-center gap-2 font-bold">
+            <ShieldAlert className="h-4 w-4 text-amber-600" />
+            系統待處理與安全提醒
+          </div>
+          <ul className="list-disc pl-5 space-y-1 text-xs sm:text-sm">
+            {data.counts.pending_reply > 0 && (
+              <li>
+                目前有 <strong>{data.counts.pending_reply}</strong>{" "}
+                則匿名投稿等待審核回覆。
+                <button
+                  type="button"
+                  onClick={() => onNavigate("submissions")}
+                  className="ml-2 font-semibold text-indigo-700 underline"
+                >
+                  前往處理
+                </button>
+              </li>
+            )}
+            {data.failedLogins24h > 0 && (
+              <li>
+                過去 24 小時內偵測到{" "}
+                <strong>{data.failedLogins24h}</strong> 次異常登入失敗或鎖定紀錄。
+              </li>
+            )}
+            {data.initialPasswordEnvStillSet && (
+              <li>
+                環境變數{" "}
+                <code className="rounded bg-amber-100 px-1 font-mono text-xs">
+                  ADMIN_INITIAL_PASSWORD
+                </code>{" "}
+                尚未清除，建議於正式環境初始化後移除。
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+
+      {/* Key Metrics */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {statCards.map((c) => (
+          <div
+            key={c.label}
+            className={`rounded-2xl border p-5 shadow-xs ${c.accent}`}
+          >
+            <div className="text-xs font-semibold opacity-80">{c.label}</div>
+            <div className="mt-2 text-3xl font-extrabold">{c.value}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Secondary Stats */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="text-xs font-semibold text-slate-500">總投稿數</div>
+          <div className="mt-1 text-2xl font-bold text-slate-900">
+            {data.counts.total}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="text-xs font-semibold text-slate-500">
+            公開公告 / 啟用圖片
+          </div>
+          <div className="mt-1 text-2xl font-bold text-slate-900">
+            {data.publishedAnnouncements} / {data.activeImages}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="text-xs font-semibold text-slate-500">
+            目前有效管理員 Session
+          </div>
+          <div className="mt-1 text-2xl font-bold text-slate-900">
+            {data.activeSessions}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Pending Submissions Preview */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-900">待處理投稿</h3>
+            <button
+              type="button"
+              onClick={() => onNavigate("submissions")}
+              className="text-xs font-semibold text-indigo-600 hover:underline"
+            >
+              管理全部
+            </button>
+          </div>
+          {data.pendingPreview.length === 0 ? (
+            <p className="text-sm text-slate-500 py-4">目前無待處理投稿。</p>
+          ) : (
+            <div className="space-y-3">
+              {data.pendingPreview.map((s) => (
+                <div
+                  key={s.id}
+                  className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-sm"
+                >
+                  <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+                    <span className="font-mono font-bold text-slate-800">
+                      {s.tracking_code}
+                    </span>
+                    <span>{s.category}</span>
+                  </div>
+                  <p className="line-clamp-2 text-slate-700">{s.content}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Recent Audit Logs */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-900">近期稽核紀錄</h3>
+            <button
+              type="button"
+              onClick={() => onNavigate("audit")}
+              className="text-xs font-semibold text-indigo-600 hover:underline"
+            >
+              檢視完整日誌
+            </button>
+          </div>
+          <div className="space-y-2.5">
+            {data.recentAudits.map((a) => (
+              <div
+                key={a.id}
+                className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
+              >
+                <div>
+                  <span className="font-semibold text-slate-800">
+                    {a.action}
+                  </span>
+                  <span className="ml-2 text-slate-500">
+                    {a.actor_email || "—"}
+                  </span>
+                </div>
+                <span className="font-mono text-slate-400">{a.ip_address}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
