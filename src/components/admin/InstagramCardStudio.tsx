@@ -13,74 +13,48 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdminFetchFn, NotifyFn, SubmissionItem } from "./types";
 
 type CardCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
-type CardThemeId = "minimal-white" | "warm-paper" | "midnight-ink" | "mist-blue";
+type CardThemeId =
+  | "editorial-zine"
+  | "vinyl-midnight"
+  | "polaroid-frame"
+  | "broadsheet-press";
 
-interface CardTheme {
+interface CardTemplateMeta {
   id: CardThemeId;
   name: string;
-  bg: string;
-  cardBg: string;
-  border: string;
-  text: string;
-  muted: string;
-  pillBg: string;
-  pillText: string;
-  replyBg: string;
-  accent: string;
+  subtitle: string;
+  swatchBg: string;
+  swatchAccent: string;
 }
 
-const CARD_THEMES: CardTheme[] = [
+const CARD_TEMPLATES: CardTemplateMeta[] = [
   {
-    id: "minimal-white",
-    name: "簡約純白",
-    bg: "#f4f4f5",
-    cardBg: "#ffffff",
-    border: "#e4e4e7",
-    text: "#18181b",
-    muted: "#71717a",
-    pillBg: "#f4f4f5",
-    pillText: "#3f3f46",
-    replyBg: "#fafafa",
-    accent: "#18181b",
+    id: "editorial-zine",
+    name: "底片詩籤",
+    subtitle: "雙細線畫框＋雜誌留白",
+    swatchBg: "#F7F3EB",
+    swatchAccent: "#2C2724",
   },
   {
-    id: "warm-paper",
-    name: "暖米手札",
-    bg: "#f5efe6",
-    cardBg: "#fdfbf7",
-    border: "#e7dfd3",
-    text: "#2c2623",
-    muted: "#7c7067",
-    pillBg: "#efe7da",
-    pillText: "#5a4e46",
-    replyBg: "#f7f2ea",
-    accent: "#6b4f3a",
+    id: "vinyl-midnight",
+    name: "黑膠夜聽",
+    subtitle: "極夜光暈＋極細軌線",
+    swatchBg: "#0C0E14",
+    swatchAccent: "#D4B483",
   },
   {
-    id: "midnight-ink",
-    name: "靜謐夜墨",
-    bg: "#09090b",
-    cardBg: "#18181b",
-    border: "#27272a",
-    text: "#f4f4f5",
-    muted: "#a1a1aa",
-    pillBg: "#27272a",
-    pillText: "#e4e4e7",
-    replyBg: "#202024",
-    accent: "#e4e4e7",
+    id: "polaroid-frame",
+    name: "拍立得紀事",
+    subtitle: "暖沙襯底＋立體厚底相框",
+    swatchBg: "#E6DFD5",
+    swatchAccent: "#B4533C",
   },
   {
-    id: "mist-blue",
-    name: "莫蘭迪霧藍",
-    bg: "#e6edf2",
-    cardBg: "#f8fbfd",
-    border: "#d0dde6",
-    text: "#1e293b",
-    muted: "#64748b",
-    pillBg: "#e2ecf3",
-    pillText: "#334155",
-    replyBg: "#eff5f9",
-    accent: "#334155",
+    id: "broadsheet-press",
+    name: "報刊專欄",
+    subtitle: "復古油墨紙＋朱紅印記",
+    swatchBg: "#F4EFE6",
+    swatchAccent: "#B9382C",
   },
 ];
 
@@ -115,6 +89,12 @@ function drawRoundedRect(
   h: number,
   r: number
 ) {
+  if (r <= 0) {
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.closePath();
+    return;
+  }
   const radius = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
   ctx.moveTo(x + radius, y);
@@ -129,10 +109,6 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-/**
- * Smart CJK + Latin wrapper that prevents awkward mid-word Latin breaks
- * and orphaned punctuation at the start of lines.
- */
 function wrapLinesSmart(
   ctx: CanvasRenderingContext2D,
   rawText: string,
@@ -147,12 +123,10 @@ function wrapLinesSmart(
       continue;
     }
 
-    // Tokenize into ASCII words/runs vs single CJK/space characters
     const tokens = para.match(/[A-Za-z0-9_@.#:/-]+|\s+|./gu) || [];
     let current = "";
 
     for (const token of tokens) {
-      // Skip leading spaces on wrapped line
       if (!current && /^\s+$/.test(token)) {
         continue;
       }
@@ -163,7 +137,6 @@ function wrapLinesSmart(
         continue;
       }
 
-      // Keep punctuation attached if possible when barely over, else push line
       if (current && NO_LINE_START_PUNCT.has(token)) {
         current += token;
         allLines.push(current.trimEnd());
@@ -176,7 +149,6 @@ function wrapLinesSmart(
         current = "";
       }
 
-      // If single token itself exceeds maxWidth (e.g. ultra-long URL), break by char
       if (ctx.measureText(token).width > maxWidth) {
         let chunk = "";
         for (const ch of token) {
@@ -208,6 +180,25 @@ function formatFourDigitNumber(val: string): string {
   return String(num).padStart(4, "0");
 }
 
+function drawCornerCrosshair(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  color: string
+) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x - size, y);
+  ctx.lineTo(x + size, y);
+  ctx.moveTo(x, y - size);
+  ctx.lineTo(x, y + size);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export default function InstagramCardStudio({
   adminFetch,
   notify,
@@ -223,7 +214,7 @@ export default function InstagramCardStudio({
 
   const [cardNumber, setCardNumber] = useState<string>("0001");
   const [corner, setCorner] = useState<CardCorner>("top-right");
-  const [themeId, setThemeId] = useState<CardThemeId>("minimal-white");
+  const [themeId, setThemeId] = useState<CardThemeId>("editorial-zine");
   const [category, setCategory] = useState<string>("心事傾訴");
   const [content, setContent] = useState<string>(
     "有時候只是需要一個不會被打擾的角落，把今天沒說出口的話安靜放下來。\n\n明天依然會天亮，辛苦了。"
@@ -255,9 +246,7 @@ export default function InstagramCardStudio({
     setIncludeReply(Boolean(sub.admin_reply));
     setImageUrl(sub.image_url || "");
     setIncludeImage(Boolean(sub.image_url));
-    setCardNumber(
-      String(sub.card_number ?? 1).padStart(4, "0")
-    );
+    setCardNumber(String(sub.card_number ?? 1).padStart(4, "0"));
   }, []);
 
   const loadSubmissions = useCallback(async () => {
@@ -304,14 +293,10 @@ export default function InstagramCardStudio({
     if (!ctx) return;
 
     const W = 1080;
-    const H = 1440; // Exact 3:4 IG aspect ratio
+    const H = 1440;
     canvas.width = W;
     canvas.height = H;
 
-    const theme =
-      CARD_THEMES.find((t) => t.id === themeId) || CARD_THEMES[0];
-
-    // Load optional image cleanly
     let imgEl: HTMLImageElement | null = null;
     if (includeImage && imageUrl) {
       if (loadedImageRef.current?.url === imageUrl) {
@@ -332,114 +317,302 @@ export default function InstagramCardStudio({
       }
     }
 
-    // Outer background
-    ctx.fillStyle = theme.bg;
-    ctx.fillRect(0, 0, W, H);
-
-    // Card frame
-    const outerPad = 56;
-    const cardX = outerPad;
-    const cardY = outerPad;
-    const cardW = W - outerPad * 2;
-    const cardH = H - outerPad * 2;
-
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.08)";
-    ctx.shadowBlur = 36;
-    ctx.shadowOffsetY = 14;
-    ctx.fillStyle = theme.cardBg;
-    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 38);
-    ctx.fill();
-    ctx.restore();
-
-    ctx.strokeStyle = theme.border;
-    ctx.lineWidth = 2;
-    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 38);
-    ctx.stroke();
-
-    const innerPadX = 76;
-    const innerPadY = 74;
-    const contentLeft = cardX + innerPadX;
-    const contentRight = cardX + cardW - innerPadX;
-    const contentWidth = contentRight - contentLeft;
-    const topBarY = cardY + innerPadY;
-    const bottomBarY = cardY + cardH - innerPadY;
-
-    const numberBadgeText = `#${formatFourDigitNumber(cardNumber)}`;
-    const fontFamily =
+    const sansFont =
       '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif';
+    const serifFont =
+      '"Noto Serif TC", "Songti TC", "PMingLiU", Georgia, serif';
+    const monoFont = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+    const numStr = formatFourDigitNumber(cardNumber);
 
-    // Draw corner 4-digit badge
-    const drawNumberBadge = (c: CardCorner) => {
-      ctx.font = `700 28px ui-monospace, SFMono-Regular, Menlo, monospace`;
-      const textW = ctx.measureText(numberBadgeText).width;
-      const badgeW = textW + 36;
-      const badgeH = 52;
+    // Template-specific palette & geometry
+    let textColor = "#1f1d1b";
+    let mutedColor = "#78716c";
+    let accentColor = "#292524";
+    let replyBg = "rgba(0,0,0,0.035)";
+    let replyBorder = "rgba(0,0,0,0.12)";
+    let bodyFontFamily = sansFont;
+
+    let contentLeft = 108;
+    let contentRight = W - 108;
+    let topBarY = 98;
+    let bottomBarY = H - 98;
+    let bodyTop = 210;
+    let bodyBottom = H - 200;
+
+    if (themeId === "editorial-zine") {
+      // 1. 底片詩籤: full-bleed warm linen, double fine architectural frame + crosshairs + giant subtle quote
+      textColor = "#24201D";
+      mutedColor = "#7C7268";
+      accentColor = "#8C5E3C";
+      replyBg = "#EFE9DF";
+      replyBorder = "#DDD3C4";
+      bodyFontFamily = serifFont;
+
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, "#FAF7F2");
+      grad.addColorStop(1, "#F1ECE2");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Outer & inner hairline frame
+      ctx.strokeStyle = "#CFC5B6";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(54, 54, W - 108, H - 108);
+      ctx.strokeStyle = "#E4DDD1";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(66, 66, W - 132, H - 132);
+
+      // Crosshairs at 4 corners
+      drawCornerCrosshair(ctx, 54, 54, 12, "#8C5E3C");
+      drawCornerCrosshair(ctx, W - 54, 54, 12, "#8C5E3C");
+      drawCornerCrosshair(ctx, 54, H - 54, 12, "#8C5E3C");
+      drawCornerCrosshair(ctx, W - 54, H - 54, 12, "#8C5E3C");
+
+      // Subtle top & bottom divider lines
+      ctx.strokeStyle = "#DDD4C6";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(108, 178);
+      ctx.lineTo(W - 108, 178);
+      ctx.moveTo(108, H - 178);
+      ctx.lineTo(W - 108, H - 178);
+      ctx.stroke();
+
+      // Subtle giant editorial quote watermark
+      ctx.save();
+      ctx.font = `700 260px ${serifFont}`;
+      ctx.fillStyle = "rgba(140, 94, 60, 0.06)";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText("“", 94, 185);
+      ctx.restore();
+
+      contentLeft = 114;
+      contentRight = W - 114;
+      topBarY = 98;
+      bottomBarY = H - 98;
+      bodyTop = 224;
+      bodyBottom = H - 220;
+    } else if (themeId === "vinyl-midnight") {
+      // 2. 黑膠夜聽: obsidian dark canvas, radial spotlight, fine concentric vinyl arcs, warm champagne accent
+      textColor = "#F4F4F5";
+      mutedColor = "#9CA3AF";
+      accentColor = "#D4B483";
+      replyBg = "rgba(255, 255, 255, 0.045)";
+      replyBorder = "rgba(212, 180, 131, 0.28)";
+      bodyFontFamily = sansFont;
+
+      ctx.fillStyle = "#0B0D12";
+      ctx.fillRect(0, 0, W, H);
+
+      const spot = ctx.createRadialGradient(W * 0.78, H * 0.22, 40, W * 0.78, H * 0.22, 860);
+      spot.addColorStop(0, "rgba(212, 180, 131, 0.14)");
+      spot.addColorStop(0.5, "rgba(99, 102, 241, 0.06)");
+      spot.addColorStop(1, "rgba(11, 13, 18, 0)");
+      ctx.fillStyle = spot;
+      ctx.fillRect(0, 0, W, H);
+
+      // Concentric vinyl grooves watermark
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.038)";
+      ctx.lineWidth = 1.5;
+      for (let r = 240; r <= 680; r += 55) {
+        ctx.beginPath();
+        ctx.arc(W - 120, H - 180, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Thin left vertical champagne accent bar
+      ctx.fillStyle = "rgba(212, 180, 131, 0.55)";
+      ctx.fillRect(88, 224, 4, H - 448);
+
+      contentLeft = 118;
+      contentRight = W - 102;
+      topBarY = 98;
+      bottomBarY = H - 98;
+      bodyTop = 224;
+      bodyBottom = H - 220;
+    } else if (themeId === "polaroid-frame") {
+      // 3. 拍立得紀事: warm stone textured mat + crisp gallery Polaroid print with thick chin footer
+      textColor = "#1F2421";
+      mutedColor = "#707571";
+      accentColor = "#B4533C";
+      replyBg = "#F4F1EA";
+      replyBorder = "#DFD8CC";
+      bodyFontFamily = sansFont;
+
+      ctx.fillStyle = "#DFD7CA";
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle diagonal architectural light band
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(W * 0.55, 0);
+      ctx.lineTo(W * 0.25, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp Polaroid paper card (sharp 6px corners, thick bottom chin)
+      ctx.save();
+      ctx.shadowColor = "rgba(28, 25, 23, 0.16)";
+      ctx.shadowBlur = 44;
+      ctx.shadowOffsetY = 20;
+      ctx.fillStyle = "#FCFBF8";
+      drawRoundedRect(ctx, 76, 72, W - 152, H - 144, 6);
+      ctx.fill();
+      ctx.restore();
+
+      // Inner recessed print stage
+      ctx.fillStyle = "#F5F2EB";
+      ctx.fillRect(114, 156, W - 228, H - 368);
+      ctx.strokeStyle = "#E5DFD3";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(114, 156, W - 228, H - 368);
+
+      contentLeft = 152;
+      contentRight = W - 152;
+      topBarY = 98;
+      bottomBarY = H - 118;
+      bodyTop = 196;
+      bodyBottom = H - 246;
+    } else {
+      // 4. 報刊專欄 (broadsheet-press): newsprint cream + ink black + vermilion stamp + double thick rules
+      textColor = "#141413";
+      mutedColor = "#5C5852";
+      accentColor = "#B9382C";
+      replyBg = "#ECE6DA";
+      replyBorder = "#C9C0B0";
+      bodyFontFamily = serifFont;
+
+      ctx.fillStyle = "#F3EEE4";
+      ctx.fillRect(0, 0, W, H);
+
+      // Bold top & bottom broadsheet masthead rules
+      ctx.fillStyle = "#141413";
+      ctx.fillRect(72, 162, W - 144, 5);
+      ctx.fillRect(72, 173, W - 144, 1.5);
+
+      ctx.fillRect(72, H - 174, W - 144, 1.5);
+      ctx.fillRect(72, H - 164, W - 144, 5);
+
+      contentLeft = 88;
+      contentRight = W - 88;
+      topBarY = 88;
+      bottomBarY = H - 92;
+      bodyTop = 216;
+      bodyBottom = H - 210;
+    }
+
+    const contentWidth = contentRight - contentLeft;
+
+    // Draw 4-digit card number in requested corner with template-native styling
+    const drawCornerNumber = (c: CardCorner) => {
+      const label =
+        themeId === "broadsheet-press"
+          ? `NO.${numStr}`
+          : themeId === "vinyl-midnight"
+          ? `VOL.${numStr}`
+          : `#${numStr}`;
+
+      ctx.font = `700 26px ${monoFont}`;
+      const tw = ctx.measureText(label).width;
+      const bw = tw + 34;
+      const bh = 48;
       const bx =
         c === "top-left" || c === "bottom-left"
           ? contentLeft
-          : contentRight - badgeW;
+          : contentRight - bw;
       const by =
-        c === "top-left" || c === "top-right" ? topBarY : bottomBarY - badgeH;
+        c === "top-left" || c === "top-right" ? topBarY : bottomBarY - bh;
 
-      ctx.fillStyle = theme.pillBg;
-      drawRoundedRect(ctx, bx, by, badgeW, badgeH, 16);
-      ctx.fill();
+      if (themeId === "broadsheet-press") {
+        ctx.fillStyle = accentColor;
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = "#FAF7F2";
+      } else if (themeId === "editorial-zine") {
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, by, bw, bh);
+        ctx.fillStyle = accentColor;
+      } else if (themeId === "vinyl-midnight") {
+        ctx.strokeStyle = "rgba(212, 180, 131, 0.5)";
+        ctx.lineWidth = 1.5;
+        drawRoundedRect(ctx, bx, by, bw, bh, 8);
+        ctx.stroke();
+        ctx.fillStyle = accentColor;
+      } else {
+        ctx.fillStyle = "rgba(180, 83, 60, 0.12)";
+        drawRoundedRect(ctx, bx, by, bw, bh, 4);
+        ctx.fill();
+        ctx.fillStyle = accentColor;
+      }
 
-      ctx.fillStyle = theme.accent;
       ctx.textBaseline = "middle";
       ctx.textAlign = "center";
-      ctx.fillText(numberBadgeText, bx + badgeW / 2, by + badgeH / 2 + 1);
+      ctx.fillText(label, bx + bw / 2, by + bh / 2 + 1);
     };
 
-    drawNumberBadge(corner);
+    drawCornerNumber(corner);
 
-    // Draw category pill in top bar (positioned opposite if corner is top-left)
+    // Category label in top bar (opposite side if corner is top-left)
     if (showCategory && category.trim()) {
-      ctx.font = `600 26px ${fontFamily}`;
       const catText = category.trim();
-      const catW = ctx.measureText(catText).width + 40;
-      const catH = 52;
+      ctx.font = `600 25px ${sansFont}`;
+      const catW = ctx.measureText(catText).width + 28;
+      const catH = 48;
       const catX = corner === "top-left" ? contentRight - catW : contentLeft;
       const catY = topBarY;
 
-      ctx.fillStyle = theme.pillBg;
-      drawRoundedRect(ctx, catX, catY, catW, catH, 26);
-      ctx.fill();
+      if (themeId === "broadsheet-press") {
+        ctx.strokeStyle = "#141413";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(catX, catY, catW, catH);
+        ctx.fillStyle = "#141413";
+      } else if (themeId === "editorial-zine") {
+        ctx.fillStyle = "#EAE2D5";
+        ctx.fillRect(catX, catY, catW, catH);
+        ctx.fillStyle = "#4A4139";
+      } else if (themeId === "vinyl-midnight") {
+        ctx.fillStyle = "rgba(255,255,255,0.08)";
+        drawRoundedRect(ctx, catX, catY, catW, catH, 8);
+        ctx.fill();
+        ctx.fillStyle = "#E4E4E7";
+      } else {
+        ctx.fillStyle = "#EFEAE0";
+        drawRoundedRect(ctx, catX, catY, catW, catH, 4);
+        ctx.fill();
+        ctx.fillStyle = "#44403C";
+      }
 
-      ctx.fillStyle = theme.pillText;
       ctx.textBaseline = "middle";
       ctx.textAlign = "center";
       ctx.fillText(catText, catX + catW / 2, catY + catH / 2 + 1);
     }
 
-    // Draw brand label in bottom bar (positioned opposite if corner is bottom-left)
+    // Bottom brand label (opposite side if corner is bottom-left)
     if (brandLabel.trim()) {
-      ctx.font = `600 26px ${fontFamily}`;
-      ctx.fillStyle = theme.muted;
+      ctx.font = `600 25px ${sansFont}`;
+      ctx.fillStyle = mutedColor;
       ctx.textBaseline = "middle";
       if (corner === "bottom-left") {
         ctx.textAlign = "right";
-        ctx.fillText(brandLabel.trim(), contentRight, bottomBarY - 26);
+        ctx.fillText(brandLabel.trim(), contentRight, bottomBarY - 24);
       } else {
         ctx.textAlign = "left";
-        ctx.fillText(brandLabel.trim(), contentLeft, bottomBarY - 26);
+        ctx.fillText(brandLabel.trim(), contentLeft, bottomBarY - 24);
       }
     }
 
-    // Content vertical region
-    const bodyTop = topBarY + 96;
-    const bodyBottom = bottomBarY - 92;
+    // Body text & image layout + Auto-Fit
     const availableH = bodyBottom - bodyTop;
-
-    // Image box height if image exists
     const imgBoxH = imgEl ? 340 : 0;
     const imgGap = imgEl ? 36 : 0;
 
-    // Measure & Auto-fit text
     const trimmedReply = includeReply ? adminReply.trim() : "";
     const minSize = 24;
-    const maxSize = autoFit ? 58 : manualFontSize;
     const startSize = autoFit ? 54 : manualFontSize;
 
     let chosenSize = startSize;
@@ -449,26 +622,25 @@ export default function InstagramCardStudio({
     let didOverflow = false;
 
     const measureTotalHeight = (fontSize: number) => {
-      ctx.font = `500 ${fontSize}px ${fontFamily}`;
+      ctx.font = `500 ${fontSize}px ${bodyFontFamily}`;
       const bLines = wrapLinesSmart(ctx, content || " ", contentWidth);
-      const lineH = Math.round(fontSize * 1.56);
+      const lineH = Math.round(fontSize * 1.6);
       const bodyH = bLines.length * lineH;
 
       let rLines: string[] = [];
       let rH = 0;
-      const rFont = Math.max(22, Math.round(fontSize * 0.66));
+      const rFont = Math.max(22, Math.round(fontSize * 0.65));
       if (trimmedReply) {
-        ctx.font = `500 ${rFont}px ${fontFamily}`;
+        ctx.font = `500 ${rFont}px ${sansFont}`;
         rLines = wrapLinesSmart(
           ctx,
-          `站長回覆：${trimmedReply}`,
+          `回覆｜${trimmedReply}`,
           contentWidth - 48
         );
-        rH = 36 + rLines.length * Math.round(rFont * 1.5) + 40;
+        rH = 36 + rLines.length * Math.round(rFont * 1.5) + 42;
       }
 
-      const total = imgBoxH + imgGap + bodyH + rH;
-      return { total, bLines, rLines, rFont, bodyH, lineH };
+      return { total: imgBoxH + imgGap + bodyH + rH, bLines, rLines, rFont };
     };
 
     if (autoFit) {
@@ -484,7 +656,7 @@ export default function InstagramCardStudio({
       replyFontSize = fit.rFont;
       didOverflow = fit.total > availableH;
     } else {
-      const fit = measureTotalHeight(Math.min(maxSize, manualFontSize));
+      const fit = measureTotalHeight(manualFontSize);
       chosenSize = manualFontSize;
       bodyLines = fit.bLines;
       replyLines = fit.rLines;
@@ -495,13 +667,12 @@ export default function InstagramCardStudio({
     setComputedFontSize(chosenSize);
     setOverflowWarning(didOverflow);
 
-    // Clip safely inside body region so it never breaks card frame
     ctx.save();
     ctx.beginPath();
     ctx.rect(contentLeft, bodyTop, contentWidth, availableH);
     ctx.clip();
 
-    const lineH = Math.round(chosenSize * 1.56);
+    const lineH = Math.round(chosenSize * 1.6);
     const bodyH = bodyLines.length * lineH;
     const replyBoxH = trimmedReply
       ? replyLines.length * Math.round(replyFontSize * 1.5) + 44
@@ -509,16 +680,20 @@ export default function InstagramCardStudio({
     const replyGap = trimmedReply ? 32 : 0;
     const totalContentH = imgBoxH + imgGap + bodyH + replyGap + replyBoxH;
 
-    // Vertically center when content fits comfortably
     let cursorY =
       totalContentH < availableH
-        ? bodyTop + Math.round((availableH - totalContentH) * 0.42)
+        ? bodyTop + Math.round((availableH - totalContentH) * 0.44)
         : bodyTop;
 
-    // Draw image (cover crop inside rounded frame)
     if (imgEl && imgBoxH > 0) {
       ctx.save();
-      drawRoundedRect(ctx, contentLeft, cursorY, contentWidth, imgBoxH, 22);
+      const imgRadius =
+        themeId === "broadsheet-press"
+          ? 0
+          : themeId === "polaroid-frame"
+          ? 4
+          : 12;
+      drawRoundedRect(ctx, contentLeft, cursorY, contentWidth, imgBoxH, imgRadius);
       ctx.clip();
       const imgRatio = imgEl.width / imgEl.height;
       const boxRatio = contentWidth / imgBoxH;
@@ -533,14 +708,23 @@ export default function InstagramCardStudio({
         sh = imgEl.width / boxRatio;
         sy = (imgEl.height - sh) / 2;
       }
-      ctx.drawImage(imgEl, sx, sy, sw, sh, contentLeft, cursorY, contentWidth, imgBoxH);
+      ctx.drawImage(
+        imgEl,
+        sx,
+        sy,
+        sw,
+        sh,
+        contentLeft,
+        cursorY,
+        contentWidth,
+        imgBoxH
+      );
       ctx.restore();
       cursorY += imgBoxH + imgGap;
     }
 
-    // Draw body text
-    ctx.font = `500 ${chosenSize}px ${fontFamily}`;
-    ctx.fillStyle = theme.text;
+    ctx.font = `500 ${chosenSize}px ${bodyFontFamily}`;
+    ctx.fillStyle = textColor;
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     for (const line of bodyLines) {
@@ -548,20 +732,23 @@ export default function InstagramCardStudio({
       cursorY += lineH;
     }
 
-    // Draw optional reply box
     if (trimmedReply && replyLines.length > 0) {
       cursorY += replyGap;
-      ctx.fillStyle = theme.replyBg;
-      drawRoundedRect(ctx, contentLeft, cursorY, contentWidth, replyBoxH, 20);
+      const rRadius =
+        themeId === "broadsheet-press" || themeId === "editorial-zine"
+          ? 0
+          : 10;
+      ctx.fillStyle = replyBg;
+      drawRoundedRect(ctx, contentLeft, cursorY, contentWidth, replyBoxH, rRadius);
       ctx.fill();
 
-      ctx.strokeStyle = theme.border;
+      ctx.strokeStyle = replyBorder;
       ctx.lineWidth = 1.5;
-      drawRoundedRect(ctx, contentLeft, cursorY, contentWidth, replyBoxH, 20);
+      drawRoundedRect(ctx, contentLeft, cursorY, contentWidth, replyBoxH, rRadius);
       ctx.stroke();
 
-      ctx.font = `500 ${replyFontSize}px ${fontFamily}`;
-      ctx.fillStyle = theme.muted;
+      ctx.font = `500 ${replyFontSize}px ${sansFont}`;
+      ctx.fillStyle = mutedColor;
       let ry = cursorY + 22;
       const rLineH = Math.round(replyFontSize * 1.5);
       for (const rLine of replyLines) {
@@ -616,7 +803,7 @@ export default function InstagramCardStudio({
     setIncludeReply(true);
     setImageUrl("");
     setIncludeImage(false);
-    notify("success", "已載入範例投稿，可自由修改文字與樣式預覽");
+    notify("success", "已載入範例投稿，可自由切換 4 種版型與角落預覽");
   }
 
   async function saveCardMeta(markPublished: boolean) {
@@ -650,12 +837,11 @@ export default function InstagramCardStudio({
 
   return (
     <div className="space-y-6">
-      {/* Beginner Guide Banner */}
       <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 text-sm text-indigo-950 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-200">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-bold">
             <HelpCircle className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-            新手引導：3 步驟製作 Instagram 3:4 貼文圖卡
+            新手引導：3 步驟製作獨立風格 Instagram 3:4 貼文圖卡
           </div>
           <button
             type="button"
@@ -667,14 +853,12 @@ export default function InstagramCardStudio({
           </button>
         </div>
         <p className="mt-1.5 text-xs leading-relaxed opacity-90">
-          ① 選擇要製作的投稿（或點右上角「套用範例」）→ ② 調整 4 位數編號角落、背景風格與文字大小（開啟「自動自適應」就不會破圖或亂換行）→ ③ 點擊「下載 3:4 圖片」即可存成 1080×1440 高畫質 PNG 手動發到 Instagram。
+          ① 選擇投稿（或點「套用範例」）→ ② 挑選 4 款原創編輯版型（底片詩籤／黑膠夜聽／拍立得紀事／報刊專欄）並設定 4 位數編號角落 → ③ 點擊「下載 3:4 圖片」即可存成 1080×1440 高畫質 PNG 上傳 Instagram。
         </p>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-12 items-start">
-        {/* Controls */}
         <div className="xl:col-span-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
-          {/* Submission selector */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1.5">
@@ -717,7 +901,6 @@ export default function InstagramCardStudio({
             </div>
           </div>
 
-          {/* Corner + Theme */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1.5">
@@ -750,32 +933,39 @@ export default function InstagramCardStudio({
 
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                卡片配色風格
+                原創版型風格（4 種截然不同構圖）
               </label>
               <div className="grid grid-cols-2 gap-2">
-                {CARD_THEMES.map((t) => (
+                {CARD_TEMPLATES.map((t) => (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => setThemeId(t.id)}
-                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${
                       themeId === t.id
                         ? "border-indigo-600 bg-indigo-50 text-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-200"
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
                     <span
-                      className="h-3.5 w-3.5 rounded-full border border-slate-300 shrink-0"
-                      style={{ backgroundColor: t.cardBg }}
+                      className="h-4 w-4 rounded-sm border shrink-0"
+                      style={{
+                        backgroundColor: t.swatchBg,
+                        borderColor: t.swatchAccent,
+                      }}
                     />
-                    <span className="truncate">{t.name}</span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate">{t.name}</div>
+                      <div className="text-[10px] opacity-70 truncate">
+                        {t.subtitle}
+                      </div>
+                    </div>
                   </button>
                 ))}
               </div>
             </div>
           </div>
 
-          {/* Content edit */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-semibold text-slate-600">
@@ -799,7 +989,6 @@ export default function InstagramCardStudio({
             )}
           </div>
 
-          {/* Font size control */}
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-800">
@@ -844,7 +1033,6 @@ export default function InstagramCardStudio({
             )}
           </div>
 
-          {/* Category + Brand + Reply + Photo toggles */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
@@ -915,7 +1103,6 @@ export default function InstagramCardStudio({
             )}
           </div>
 
-          {/* Actions */}
           <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4">
             <button
               type="button"
@@ -954,7 +1141,6 @@ export default function InstagramCardStudio({
           </div>
         </div>
 
-        {/* Live 3:4 Canvas Preview */}
         <div className="xl:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span className="font-semibold text-slate-700">
@@ -965,10 +1151,7 @@ export default function InstagramCardStudio({
             </span>
           </div>
           <div className="mx-auto w-full max-w-[420px] overflow-hidden rounded-2xl border border-slate-200 shadow-md aspect-[3/4] bg-slate-100">
-            <canvas
-              ref={canvasRef}
-              className="h-full w-full block"
-            />
+            <canvas ref={canvasRef} className="h-full w-full block" />
           </div>
         </div>
       </div>
