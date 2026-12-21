@@ -1,24 +1,28 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import AdminConsoleClient from "@/components/admin/AdminConsoleClient";
 import { getAuthenticatedAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminConsolePage({
-  params,
-}: {
-  params: Promise<{ portal: string }>;
-}) {
-  const { portal } = await params;
+export const metadata: Metadata = {
+  title: "系統管理中心",
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+  },
+};
+
+export default async function AdminPage() {
   const context = await getAuthenticatedAdmin();
 
   if (!context) {
-    redirect(`/${portal}/login`);
+    redirect("/adminlogin");
   }
 
   return (
     <AdminConsoleClient
-      portalSlug={portal}
       initialAdmin={context.admin}
       initialCsrfToken={context.session.csrfToken}
     />

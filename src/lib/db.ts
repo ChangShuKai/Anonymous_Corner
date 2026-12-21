@@ -171,6 +171,17 @@ export async function ensureDbReady(): Promise<void> {
       );
 
       await db.query(
+        `UPDATE site_settings
+         SET footer_text = 'Anonymous Corner'
+         WHERE id = 'default' AND footer_text LIKE '%零信任%'`
+      );
+      await db.query(
+        `UPDATE homepage_config
+         SET hero_badge = '安全匿名樹洞'
+         WHERE id = 'default' AND hero_badge LIKE '%Zero-Trust%'`
+      );
+
+      await db.query(
         `INSERT INTO security_settings (
           id, session_ttl_minutes, session_idle_minutes, max_login_attempts,
           lockout_minutes, submission_rate_limit_per_10m, enforce_strict_csrf

@@ -1,15 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-function getPortalSlugForEdge(): string {
-  const raw = process.env.ADMIN_PORTAL_SLUG?.trim();
-  if (!raw) return "ac-ctrl-8f3b9d2a";
-  return raw.replace(/^\/+|\/+$/g, "");
-}
-
 export function middleware(req: NextRequest) {
   const res = NextResponse.next();
   const pathname = req.nextUrl.pathname;
-  const portalSlug = getPortalSlugForEdge();
 
   const isProd = process.env.NODE_ENV === "production";
   const scriptSrc = isProd
@@ -36,8 +29,10 @@ export function middleware(req: NextRequest) {
   }
 
   const isProtectedPath =
-    pathname === `/${portalSlug}` ||
-    pathname.startsWith(`/${portalSlug}/`) ||
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/adminlogin" ||
+    pathname.startsWith("/adminlogin/") ||
     pathname.startsWith("/api/admin");
 
   if (isProtectedPath) {

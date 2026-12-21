@@ -132,7 +132,7 @@ export const SCHEMA_STATEMENTS: string[] = [
 
 export const DEFAULT_HOMEPAGE_CONFIG = {
   id: "default",
-  hero_badge: "安全匿名樹洞 · Zero-Trust 守護",
+  hero_badge: "安全匿名樹洞",
   hero_title: "把說不出口的話，安心留在這裡",
   hero_subtitle:
     "不需要帳號、不留下真實身份。每一則投稿都會經過溫柔而嚴謹的審核，只留下真誠與理解。",
@@ -153,7 +153,7 @@ export const DEFAULT_SITE_SETTINGS = {
   id: "default",
   site_name: "匿名角落 Anonymous Corner",
   site_tagline: "安靜傾聽每一份無法署名的心情",
-  footer_text: "Anonymous Corner · 零信任防護架構",
+  footer_text: "Anonymous Corner",
   submission_enabled: true,
   require_moderation: true,
   max_content_length: 1000,

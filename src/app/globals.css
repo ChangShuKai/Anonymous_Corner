@@ -1,13 +1,58 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
 }
 
 body {
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui,
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background-color: #f8fafc;
-  color: #0f172a;
   -webkit-font-smoothing: antialiased;
+}
+
+.dark .admin-workspace .bg-white {
+  background-color: #0f172a;
+}
+
+.dark .admin-workspace .bg-slate-50,
+.dark .admin-workspace .bg-slate-50\/70,
+.dark .admin-workspace .hover\:bg-slate-50:hover,
+.dark .admin-workspace .hover\:bg-slate-50\/70:hover,
+.dark .admin-workspace .hover\:bg-slate-100:hover {
+  background-color: rgba(2, 6, 23, 0.7);
+}
+
+.dark .admin-workspace .border-slate-100,
+.dark .admin-workspace .border-slate-200,
+.dark .admin-workspace .border-slate-300 {
+  border-color: #1e293b;
+}
+
+.dark .admin-workspace .divide-slate-100 > :not(:last-child) {
+  border-color: #1e293b;
+}
+
+.dark .admin-workspace .text-slate-900,
+.dark .admin-workspace .text-slate-800,
+.dark .admin-workspace .text-slate-700 {
+  color: #e2e8f0;
+}
+
+.dark .admin-workspace .text-slate-600,
+.dark .admin-workspace .text-slate-500 {
+  color: #94a3b8;
+}
+
+.dark .admin-workspace input:not([type="checkbox"]),
+.dark .admin-workspace select,
+.dark .admin-workspace textarea {
+  background-color: #020617;
+  color: #f1f5f9;
+  border-color: #334155;
 }

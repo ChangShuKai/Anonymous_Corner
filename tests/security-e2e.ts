@@ -5,7 +5,6 @@ import path from "node:path";
 
 const PORT = 3456;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-const PORTAL_SLUG = "ac-test-portal-9f8e7d6c";
 const ADMIN_EMAIL = "owner-test@example.com";
 const INITIAL_PASSWORD = "TestInitial!Pass2026";
 const NEW_PASSWORD = "TestRotated!Pass2026";
@@ -54,7 +53,6 @@ async function runTests() {
     PGLITE_DATA_DIR: TEST_PG_DIR,
     ADMIN_EMAIL,
     ADMIN_INITIAL_PASSWORD: INITIAL_PASSWORD,
-    ADMIN_PORTAL_SLUG: PORTAL_SLUG,
     SESSION_SECRET: "super-secret-e2e-testing-key-at-least-32-chars-long",
     IP_HASH_SALT: "e2e-testing-ip-hash-salt-123456",
     RATE_LIMIT_MAX_ATTEMPTS: "4",
@@ -80,27 +78,29 @@ async function runTests() {
     await waitForServerReady();
     console.log("[e2e] Server ready.");
 
-    // 0. Security headers & robots.txt & guessable paths check
+    // 0. Security headers, robots.txt & zero prompt-leak check
     const robotsRes = await fetch(`${BASE_URL}/robots.txt`);
     assert.equal(robotsRes.status, 200);
     const robotsTxt = await robotsRes.text();
     assert.ok(
-      !robotsTxt.includes(PORTAL_SLUG),
-      "robots.txt must NOT expose hidden admin portal slug"
+      !robotsTxt.includes("/admin") && !robotsTxt.includes("/adminlogin"),
+      "robots.txt must NOT expose admin paths"
     );
 
-    const guessAdminRes = await fetch(`${BASE_URL}/admin`, { redirect: "manual" });
-    assert.equal(guessAdminRes.status, 404, "/admin must return 404");
+    const homeRes = await fetch(`${BASE_URL}/`);
+    assert.equal(homeRes.status, 200);
+    const homeHtml = await homeRes.text();
+    assert.ok(
+      !/Zero-Trust|Zero Trust|零信任|Argon2/i.test(homeHtml),
+      "Public page must not leak prompt terminology"
+    );
 
     // 4. Unauthenticated access to protected admin page
-    const unauthPageRes = await fetch(`${BASE_URL}/${PORTAL_SLUG}`, {
+    const unauthPageRes = await fetch(`${BASE_URL}/admin`, {
       redirect: "manual",
     });
     assert.equal(unauthPageRes.status, 307);
-    assert.equal(
-      unauthPageRes.headers.get("location"),
-      `/${PORTAL_SLUG}/login`
-    );
+    assert.equal(unauthPageRes.headers.get("location"), "/adminlogin");
     assert.ok(
       unauthPageRes.headers.get("x-robots-tag")?.includes("noindex"),
       "Admin path must include X-Robots-Tag: noindex"
@@ -240,7 +240,7 @@ async function runTests() {
     assert.ok(csrf1, "CSRF token returned on login");
 
     // Verify authenticated access to admin page & dashboard
-    const authedPage = await fetch(`${BASE_URL}/${PORTAL_SLUG}`, {
+    const authedPage = await fetch(`${BASE_URL}/admin`, {
       headers: { Cookie: `ac_admin_sid=${sid1}` },
       redirect: "manual",
     });

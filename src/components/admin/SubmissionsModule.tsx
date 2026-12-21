@@ -277,7 +277,7 @@ export default function SubmissionsModule({
               }}
               className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
                 active
-                  ? "bg-slate-900 text-white shadow-sm"
+                  ? "bg-slate-900 dark:bg-indigo-600 text-white shadow-sm"
                   : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
               }`}
             >

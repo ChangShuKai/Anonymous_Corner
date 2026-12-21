@@ -9,20 +9,6 @@ export function getDatabaseUrl(): string {
   );
 }
 
-export function getAdminPortalSlug(): string {
-  const raw = process.env.ADMIN_PORTAL_SLUG?.trim();
-  if (!raw) {
-    return "ac-ctrl-8f3b9d2a";
-  }
-  const normalized = raw.replace(/^\/+|\/+$/g, "");
-  if (!/^[a-zA-Z0-9_-]{8,64}$/.test(normalized)) {
-    throw new Error(
-      "ADMIN_PORTAL_SLUG must be 8-64 characters of [a-zA-Z0-9_-] to avoid guessable paths."
-    );
-  }
-  return normalized;
-}
-
 let cachedDevSecret: string | null = null;
 
 export function getSessionSecret(): string {

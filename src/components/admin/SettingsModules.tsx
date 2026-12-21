@@ -420,8 +420,8 @@ export function SecurityModule({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <KeyRound className="h-5 w-5 text-indigo-600" />
-            <h3 className="text-base font-bold text-slate-900">
-              修改管理員密碼（Argon2id + 自動撤銷其他裝置）
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              修改管理員密碼（自動登出其他裝置）
             </h3>
           </div>
           <button
@@ -496,15 +496,15 @@ export function SecurityModule({
         </button>
       </form>
 
-      {/* Zero Trust policy parameters */}
+      {/* Security policy parameters */}
       <form
         onSubmit={handleSaveSecurity}
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4"
+        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4 dark:border-slate-800 dark:bg-slate-900"
       >
         <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-indigo-600" />
-          <h3 className="text-base font-bold text-slate-900">
-            零信任安全與速率限制參數
+          <ShieldCheck className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            安全與速率限制參數
           </h3>
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
