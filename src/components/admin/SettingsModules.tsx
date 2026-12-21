@@ -36,6 +36,8 @@ export function SiteSettingsModule({
     blockedKeywordsText: "",
     duplicate_window_minutes: 30,
     maintenance_mode: false,
+    comments_enabled: true,
+    comments_require_moderation: false,
   });
 
   useEffect(() => {
@@ -52,6 +54,8 @@ export function SiteSettingsModule({
             blocked_keywords: string[];
             duplicate_window_minutes: number;
             maintenance_mode: boolean;
+            comments_enabled?: boolean;
+            comments_require_moderation?: boolean;
           };
         }>("/api/admin/settings/site");
         if (res.settings) {
@@ -65,6 +69,9 @@ export function SiteSettingsModule({
             blockedKeywordsText: (res.settings.blocked_keywords || []).join(", "),
             duplicate_window_minutes: res.settings.duplicate_window_minutes,
             maintenance_mode: res.settings.maintenance_mode,
+            comments_enabled: res.settings.comments_enabled ?? true,
+            comments_require_moderation:
+              res.settings.comments_require_moderation ?? false,
           });
         }
       } catch (err) {
@@ -95,6 +102,8 @@ export function SiteSettingsModule({
           blocked_keywords,
           duplicate_window_minutes: Number(form.duplicate_window_minutes),
           maintenance_mode: form.maintenance_mode,
+          comments_enabled: form.comments_enabled,
+          comments_require_moderation: form.comments_require_moderation,
         }),
       });
       notify("success", "網站設定已儲存");
@@ -253,6 +262,31 @@ export function SiteSettingsModule({
             className="h-4 w-4 rounded border-slate-300"
           />
           投稿需先經管理員審核（預設「待回覆」）
+        </label>
+        <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={form.comments_enabled}
+            onChange={(e) =>
+              setForm({ ...form, comments_enabled: e.target.checked })
+            }
+            className="h-4 w-4 rounded border-slate-300"
+          />
+          開放訪客留言心得交流
+        </label>
+        <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={form.comments_require_moderation}
+            onChange={(e) =>
+              setForm({
+                ...form,
+                comments_require_moderation: e.target.checked,
+              })
+            }
+            className="h-4 w-4 rounded border-slate-300"
+          />
+          留言心得需先經審核才公開
         </label>
         <label className="inline-flex items-center gap-2 text-sm text-rose-700 font-medium">
           <input

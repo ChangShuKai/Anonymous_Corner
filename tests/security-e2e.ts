@@ -125,6 +125,8 @@ async function runTests() {
     for (const apiPath of [
       "/api/admin/dashboard",
       "/api/admin/submissions",
+      "/api/admin/cards",
+      "/api/admin/comments",
       "/api/admin/homepage",
       "/api/admin/images",
       "/api/admin/announcements",
@@ -425,6 +427,63 @@ async function runTests() {
     });
     assert.equal(batchRes.status, 200);
     assert.equal((await batchRes.json()).affected, 1);
+
+    // Custom content card creation + public comment on published submission & card
+    const createCardRes = await fetch(`${BASE_URL}/api/admin/cards`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: `ac_admin_sid=${sid1}`,
+        "X-CSRF-Token": csrf1,
+      },
+      body: JSON.stringify({
+        title: "本週匿名提問話題",
+        body: "歡迎大家在這裡提問與分享心得。",
+        tag: "本週專題",
+        sort_order: 1,
+        is_published: true,
+      }),
+    });
+    assert.equal(createCardRes.status, 201);
+    const createdCardId = (await createCardRes.json()).item.id as string;
+
+    const noOriginComment = await fetch(`${BASE_URL}/api/public/comments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetType: "submission",
+        targetId: subId,
+        content: "沒有 Origin 的留言測試",
+      }),
+    });
+    assert.equal(noOriginComment.status, 403);
+
+    const postCommentRes = await fetch(`${BASE_URL}/api/public/comments`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: BASE_URL,
+        "X-Forwarded-For": "198.51.100.88",
+      },
+      body: JSON.stringify({
+        targetType: "card",
+        targetId: createdCardId,
+        authorLabel: "路過旅人",
+        content: "很喜歡這個分享空間，感謝用心經營！",
+      }),
+    });
+    assert.equal(postCommentRes.status, 201);
+
+    const homeDataRes = await fetch(`${BASE_URL}/api/public/home`);
+    const homeData = await homeDataRes.json();
+    assert.equal(homeData.cards.length, 1);
+    assert.equal(homeData.comments.length, 1);
+
+    const adminCommentsRes = await fetch(`${BASE_URL}/api/admin/comments`, {
+      headers: { Cookie: `ac_admin_sid=${sid1}` },
+    });
+    assert.equal(adminCommentsRes.status, 200);
+    assert.equal((await adminCommentsRes.json()).items.length, 1);
 
     // 6. Logout & verify old session is immediately invalidated
     const logoutRes = await fetch(`${BASE_URL}/api/admin/auth/logout`, {

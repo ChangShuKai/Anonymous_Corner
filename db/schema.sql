@@ -132,8 +132,41 @@ CREATE TABLE IF NOT EXISTS site_settings (
   blocked_keywords JSONB NOT NULL DEFAULT '[]'::jsonb,
   duplicate_window_minutes INTEGER NOT NULL DEFAULT 30,
   maintenance_mode BOOLEAN NOT NULL DEFAULT FALSE,
+  comments_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  comments_require_moderation BOOLEAN NOT NULL DEFAULT FALSE,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS content_cards (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  tag TEXT NOT NULL DEFAULT '',
+  image_url TEXT,
+  link_label TEXT NOT NULL DEFAULT '',
+  link_url TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_published BOOLEAN NOT NULL DEFAULT TRUE,
+  created_by TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_content_cards_published ON content_cards(is_published, sort_order ASC, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS post_comments (
+  id TEXT PRIMARY KEY,
+  target_type TEXT NOT NULL CHECK (target_type IN ('submission', 'card')),
+  target_id TEXT NOT NULL,
+  author_label TEXT NOT NULL DEFAULT '匿名訪客',
+  content TEXT NOT NULL,
+  source_fingerprint TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'pending', 'hidden', 'blocked')),
+  block_reason TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_post_comments_target ON post_comments(target_type, target_id, status, created_at ASC);
 
 CREATE TABLE IF NOT EXISTS security_settings (
   id TEXT PRIMARY KEY,

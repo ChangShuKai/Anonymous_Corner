@@ -12,10 +12,12 @@ import {
   Inbox,
   Instagram,
   LayoutDashboard,
+  LayoutGrid,
   Loader2,
   LogOut,
   Megaphone,
   Menu,
+  MessageSquare,
   RefreshCw,
   Settings,
   Shield,
@@ -29,6 +31,10 @@ import {
   HomepageModule,
   ImagesModule,
 } from "./ContentModules";
+import {
+  CardsModule,
+  CommentsModule,
+} from "./CardsAndCommentsModules";
 import BeginnerGuide from "./BeginnerGuide";
 import InstagramCardStudio from "./InstagramCardStudio";
 import {
@@ -54,6 +60,8 @@ const NAV_ITEMS: Array<{
   { key: "dashboard", label: "儀表板", icon: LayoutDashboard },
   { key: "submissions", label: "投稿管理", icon: Inbox },
   { key: "ig_card", label: "IG 卡片生成", icon: Instagram },
+  { key: "cards", label: "卡片區塊", icon: LayoutGrid },
+  { key: "comments", label: "留言心得", icon: MessageSquare },
   { key: "homepage", label: "首頁管理", icon: Home },
   { key: "images", label: "圖片管理", icon: ImageIcon },
   { key: "announcements", label: "公告管理", icon: Megaphone },
@@ -373,6 +381,12 @@ export default function AdminConsoleClient({
               notify={notify}
               preselectedSubmission={cardDraftSubmission}
             />
+          )}
+          {activeModule === "cards" && (
+            <CardsModule adminFetch={adminFetch} notify={notify} />
+          )}
+          {activeModule === "comments" && (
+            <CommentsModule adminFetch={adminFetch} notify={notify} />
           )}
           {activeModule === "homepage" && (
             <HomepageModule adminFetch={adminFetch} notify={notify} />

@@ -2,6 +2,8 @@ export type AdminModuleKey =
   | "dashboard"
   | "submissions"
   | "ig_card"
+  | "cards"
+  | "comments"
   | "homepage"
   | "images"
   | "announcements"

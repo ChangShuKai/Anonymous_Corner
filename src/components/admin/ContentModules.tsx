@@ -407,7 +407,7 @@ export function ImagesModule({
     <div className="space-y-6">
       <BeginnerGuide
         title="圖片管理說明"
-        description="可貼上安全的 https:// 圖片連結，或直接點「從裝置選擇圖片」上傳（支援 PNG / JPG / WebP / GIF）。例：名稱填「十月主題橫幅」、用途選「橫幅 Banner」。"
+        description="這裡上傳或新增的照片會直接顯示在公開網站內！用途選「Hero 主圖 / 橫幅 Banner」會出現在首頁上方展示，「一般圖庫」會呈現在網站內部「站內寫真相簿」區塊（支援點擊放大瀏覽）。"
       />
       <form
         onSubmit={handleCreate}

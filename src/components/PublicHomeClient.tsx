@@ -2,10 +2,12 @@
 
 import {
   AlertCircle,
+  ArrowUpRight,
   CheckCircle2,
   ImagePlus,
   Loader2,
   Megaphone,
+  MessageCircle,
   MessageSquareHeart,
   Search,
   Send,
@@ -13,6 +15,15 @@ import {
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import ThemeToggle from "./ThemeToggle";
+
+export interface PublicCommentItem {
+  id: string;
+  target_type: "submission" | "card";
+  target_id: string;
+  author_label: string;
+  content: string;
+  created_at: string;
+}
 
 export interface PublicHomeData {
   homepage: {
@@ -33,6 +44,7 @@ export interface PublicHomeData {
     submission_enabled: boolean;
     max_content_length: number;
     maintenance_mode: boolean;
+    comments_enabled?: boolean;
   };
   announcements: Array<{
     id: string;
@@ -49,6 +61,17 @@ export interface PublicHomeData {
     url: string;
     usage_slot: string;
   }>;
+  cards: Array<{
+    id: string;
+    title: string;
+    body: string;
+    tag: string;
+    image_url: string | null;
+    link_label: string;
+    link_url: string;
+    sort_order: number;
+    created_at: string;
+  }>;
   posts: Array<{
     id: string;
     tracking_code: string;
@@ -57,12 +80,16 @@ export interface PublicHomeData {
     content: string;
     admin_reply: string | null;
     image_url: string | null;
+    card_number?: number | null;
     published_at: string | null;
     created_at: string;
   }>;
+  comments: PublicCommentItem[];
 }
 
 const CATEGORIES = [
+  "匿名提問",
+  "心得分享",
   "心事傾訴",
   "校園日常",
   "職場吐嘈",
@@ -139,15 +166,172 @@ async function compressImageToDataUrl(file: File): Promise<string> {
   }
 }
 
+function CommentThread({
+  targetType,
+  targetId,
+  comments,
+  commentsEnabled,
+  onCommentAdded,
+}: {
+  targetType: "submission" | "card";
+  targetId: string;
+  comments: PublicCommentItem[];
+  commentsEnabled: boolean;
+  onCommentAdded: (item: PublicCommentItem) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [authorLabel, setAuthorLabel] = useState("");
+  const [text, setText] = useState("");
+  const [website, setWebsite] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error";
+    msg: string;
+  } | null>(null);
+
+  async function submitComment(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/public/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetType,
+          targetId,
+          authorLabel: authorLabel.trim() || "匿名訪客",
+          content: text,
+          website,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setFeedback({ type: "error", msg: json.error || "送出留言失敗" });
+      } else {
+        if (json.comment) {
+          onCommentAdded(json.comment as PublicCommentItem);
+        }
+        setText("");
+        setAuthorLabel("");
+        setFeedback({
+          type: "success",
+          msg: json.message || "已送出留言心得",
+        });
+      }
+    } catch {
+      setFeedback({ type: "error", msg: "網路連線異常，請稍後再試" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 border-t border-neutral-100 dark:border-neutral-800 pt-3">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 transition"
+      >
+        <MessageCircle className="h-3.5 w-3.5" />
+        <span>留言心得 ({comments.length})</span>
+      </button>
+
+      {open && (
+        <div className="mt-3 space-y-3">
+          {comments.length === 0 ? (
+            <p className="text-xs text-neutral-400 dark:text-neutral-500">
+              還沒有人留言，來當第一個分享心得的人吧。
+            </p>
+          ) : (
+            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+              {comments.map((c) => (
+                <div
+                  key={c.id}
+                  className="rounded-xl bg-neutral-50 px-3 py-2 text-xs dark:bg-neutral-800/60"
+                >
+                  <div className="flex items-center justify-between text-[11px] text-neutral-400 dark:text-neutral-500 mb-0.5">
+                    <span className="font-semibold text-neutral-700 dark:text-neutral-300">
+                      {c.author_label}
+                    </span>
+                    <span>
+                      {new Date(c.created_at).toLocaleDateString("zh-TW")}
+                    </span>
+                  </div>
+                  <p className="text-neutral-700 dark:text-neutral-200 whitespace-pre-wrap break-words">
+                    {c.content}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {commentsEnabled && (
+            <form onSubmit={submitComment} className="space-y-2 pt-1">
+              <input
+                type="text"
+                name="website"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="hidden"
+              />
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  maxLength={24}
+                  value={authorLabel}
+                  onChange={(e) => setAuthorLabel(e.target.value)}
+                  placeholder="稱呼（選填）"
+                  className="w-28 shrink-0 rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs focus:border-neutral-900 focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                />
+                <input
+                  type="text"
+                  required
+                  maxLength={500}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder="留下你的心得或回應..."
+                  className="flex-1 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs focus:border-neutral-900 focus:bg-white focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                />
+                <button
+                  type="submit"
+                  disabled={busy || text.trim().length < 2}
+                  className="rounded-xl bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-neutral-800 disabled:opacity-45 dark:bg-neutral-100 dark:text-neutral-900"
+                >
+                  {busy ? "..." : "送出"}
+                </button>
+              </div>
+              {feedback && (
+                <p
+                  className={`text-[11px] ${
+                    feedback.type === "success"
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-rose-600 dark:text-rose-400"
+                  }`}
+                >
+                  {feedback.msg}
+                </p>
+              )}
+            </form>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function PublicHomeClient({
   initialData,
 }: {
   initialData: PublicHomeData;
 }) {
-  const { homepage, site, announcements, posts } = initialData;
+  const { homepage, site, announcements, images, cards, posts } = initialData;
 
   const [category, setCategory] =
-    useState<(typeof CATEGORIES)[number]>("心事傾訴");
+    useState<(typeof CATEGORIES)[number]>("匿名提問");
   const [content, setContent] = useState("");
   const [website, setWebsite] = useState("");
   const [imageDataUrl, setImageDataUrl] = useState("");
@@ -161,8 +345,24 @@ export default function PublicHomeClient({
   const [wallCategory, setWallCategory] = useState<string>("全部");
   const [wallSearch, setWallSearch] = useState<string>("");
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [commentsState, setCommentsState] = useState<PublicCommentItem[]>(
+    initialData.comments || []
+  );
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const heroBanner = useMemo(
+    () =>
+      images.find(
+        (img) => img.usage_slot === "hero" || img.usage_slot === "banner"
+      ),
+    [images]
+  );
+
+  const galleryImages = useMemo(
+    () => images.filter((img) => img.usage_slot === "gallery"),
+    [images]
+  );
 
   const filteredPosts = useMemo(() => {
     const q = wallSearch.trim().toLowerCase();
@@ -178,6 +378,21 @@ export default function PublicHomeClient({
       return true;
     });
   }, [posts, wallCategory, wallSearch]);
+
+  const commentsByTarget = useMemo(() => {
+    const map = new Map<string, PublicCommentItem[]>();
+    for (const c of commentsState) {
+      const k = `${c.target_type}:${c.target_id}`;
+      const list = map.get(k) || [];
+      list.push(c);
+      map.set(k, list);
+    }
+    return map;
+  }, [commentsState]);
+
+  function handleCommentAdded(item: PublicCommentItem) {
+    setCommentsState((prev) => [...prev, item]);
+  }
 
   async function handlePhotoSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -251,6 +466,7 @@ export default function PublicHomeClient({
   }
 
   const maxLen = site.max_content_length || 1000;
+  const commentsEnabled = site.comments_enabled !== false;
 
   return (
     <div className="min-h-screen flex flex-col bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100 transition-colors">
@@ -270,8 +486,24 @@ export default function PublicHomeClient({
               href="#submit-section"
               className="hover:text-neutral-900 dark:hover:text-neutral-100 transition"
             >
-              投稿
+              提問／投稿
             </a>
+            {cards.length > 0 && (
+              <a
+                href="#cards-section"
+                className="hover:text-neutral-900 dark:hover:text-neutral-100 transition"
+              >
+                專欄卡片
+              </a>
+            )}
+            {galleryImages.length > 0 && (
+              <a
+                href="#gallery-section"
+                className="hover:text-neutral-900 dark:hover:text-neutral-100 transition"
+              >
+                照片
+              </a>
+            )}
             <a
               href="#wall-section"
               className="hover:text-neutral-900 dark:hover:text-neutral-100 transition"
@@ -284,10 +516,10 @@ export default function PublicHomeClient({
       </header>
 
       <main className="flex-1">
-        {/* Minimalist Intro + Submission Card */}
+        {/* Minimalist Intro + Hero Banner + Submission Card */}
         <section
           id="submit-section"
-          className="mx-auto max-w-2xl px-4 pt-10 pb-12 sm:px-6 sm:pt-14"
+          className="mx-auto max-w-2xl px-4 pt-10 pb-10 sm:px-6 sm:pt-14"
         >
           <div className="mb-8 text-center space-y-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-50 sm:text-3xl">
@@ -297,6 +529,20 @@ export default function PublicHomeClient({
               {homepage.hero_subtitle}
             </p>
           </div>
+
+          {heroBanner && (
+            <button
+              type="button"
+              onClick={() => setLightboxUrl(heroBanner.url)}
+              className="mb-6 block w-full overflow-hidden rounded-3xl border border-neutral-200/80 dark:border-neutral-800 cursor-zoom-in"
+            >
+              <img
+                src={heroBanner.url}
+                alt={heroBanner.alt_text || heroBanner.title}
+                className="max-h-64 w-full object-cover"
+              />
+            </button>
+          )}
 
           {homepage.show_announcements && announcements.length > 0 && (
             <div className="mb-6 space-y-2.5">
@@ -409,7 +655,7 @@ export default function PublicHomeClient({
                         void handleSubmit(e as unknown as React.FormEvent);
                       }
                     }}
-                    placeholder="安靜地寫下你的故事、心事或想說的話..."
+                    placeholder="安靜地寫下你的提問、心得、故事或想說的話..."
                     className="w-full resize-y rounded-2xl border border-neutral-200 bg-neutral-50/50 px-4 py-3.5 text-sm leading-relaxed text-neutral-900 placeholder-neutral-400 focus:border-neutral-900 focus:bg-white focus:outline-none dark:border-neutral-800 dark:bg-neutral-950/60 dark:text-neutral-100 dark:placeholder-neutral-500 dark:focus:border-neutral-400 dark:focus:bg-neutral-950 transition"
                   />
                 </div>
@@ -499,6 +745,124 @@ export default function PublicHomeClient({
             )}
           </div>
         </section>
+
+        {/* Custom Content Cards Section (卡片區塊) */}
+        {cards.length > 0 && (
+          <section
+            id="cards-section"
+            className="mx-auto max-w-4xl px-4 pb-12 sm:px-6"
+          >
+            <div className="mb-5 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-neutral-900 dark:text-neutral-100">
+                精選專欄與卡片
+              </h2>
+              <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                共 {cards.length} 張卡片
+              </span>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              {cards.map((card) => (
+                <article
+                  key={card.id}
+                  className="flex flex-col justify-between rounded-2xl border border-neutral-200/90 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900"
+                >
+                  <div className="space-y-3">
+                    {card.tag && (
+                      <span className="inline-block rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                        {card.tag}
+                      </span>
+                    )}
+                    {card.image_url && (
+                      <button
+                        type="button"
+                        onClick={() => setLightboxUrl(card.image_url)}
+                        className="block w-full overflow-hidden rounded-xl border border-neutral-100 dark:border-neutral-800 cursor-zoom-in"
+                      >
+                        <img
+                          src={card.image_url}
+                          alt={card.title}
+                          className="max-h-56 w-full object-cover hover:scale-[1.01] transition-transform"
+                        />
+                      </button>
+                    )}
+                    <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100">
+                      {card.title}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-neutral-600 dark:text-neutral-300 whitespace-pre-wrap break-words">
+                      {card.body}
+                    </p>
+                    {card.link_label && card.link_url && (
+                      <div className="pt-1">
+                        <a
+                          href={card.link_url}
+                          target={
+                            card.link_url.startsWith("http")
+                              ? "_blank"
+                              : undefined
+                          }
+                          rel={
+                            card.link_url.startsWith("http")
+                              ? "noopener noreferrer"
+                              : undefined
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+                        >
+                          <span>{card.link_label}</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+
+                  <CommentThread
+                    targetType="card"
+                    targetId={card.id}
+                    comments={commentsByTarget.get(`card:${card.id}`) || []}
+                    commentsEnabled={commentsEnabled}
+                    onCommentAdded={handleCommentAdded}
+                  />
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Site Photo Gallery (網站內部照片牆) */}
+        {galleryImages.length > 0 && (
+          <section
+            id="gallery-section"
+            className="mx-auto max-w-4xl px-4 pb-12 sm:px-6"
+          >
+            <div className="mb-5 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-neutral-900 dark:text-neutral-100">
+                角落寫真相簿
+              </h2>
+              <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                共 {galleryImages.length} 張照片
+              </span>
+            </div>
+            <div className="grid gap-3 grid-cols-2 sm:grid-cols-3">
+              {galleryImages.map((img) => (
+                <button
+                  key={img.id}
+                  type="button"
+                  onClick={() => setLightboxUrl(img.url)}
+                  className="group relative overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900 cursor-zoom-in"
+                >
+                  <img
+                    src={img.url}
+                    alt={img.alt_text || img.title}
+                    className="h-44 w-full object-cover group-hover:scale-[1.03] transition-transform"
+                  />
+                  <div className="px-3 py-2 text-left text-xs font-medium text-neutral-700 dark:text-neutral-300 truncate">
+                    {img.title}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Published Wall */}
         {homepage.show_published_wall && (
@@ -595,6 +959,16 @@ export default function PublicHomeClient({
                         </div>
                       )}
                     </div>
+
+                    <CommentThread
+                      targetType="submission"
+                      targetId={post.id}
+                      comments={
+                        commentsByTarget.get(`submission:${post.id}`) || []
+                      }
+                      commentsEnabled={commentsEnabled}
+                      onCommentAdded={handleCommentAdded}
+                    />
                   </article>
                 ))}
               </div>

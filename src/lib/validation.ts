@@ -97,7 +97,16 @@ export const publicSubmissionSchema = z.object({
     .optional()
     .transform((v) => stripControlChars(v || "匿名訪客") || "匿名訪客"),
   category: z
-    .enum(["心事傾訴", "校園日常", "職場吐嘈", "告白悄悄話", "意見建議", "其他"])
+    .enum([
+      "匿名提問",
+      "心得分享",
+      "心事傾訴",
+      "校園日常",
+      "職場吐嘈",
+      "告白悄悄話",
+      "意見建議",
+      "其他",
+    ])
     .default("心事傾訴"),
   content: z
     .string()
@@ -188,6 +197,59 @@ export const siteSettingsSchema = z.object({
     .max(100),
   duplicate_window_minutes: z.number().int().min(1).max(1440),
   maintenance_mode: z.boolean(),
+  comments_enabled: z.boolean().default(true),
+  comments_require_moderation: z.boolean().default(false),
+});
+
+export function isSafeLinkUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith("#")) return /^#[a-zA-Z0-9_-]{1,64}$/.test(trimmed);
+  if (trimmed.startsWith("/")) return !trimmed.startsWith("//");
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+export const contentCardSchema = z.object({
+  title: z.string().trim().min(1, "請輸入卡片標題").max(120).transform(stripControlChars),
+  body: z.string().trim().min(1, "請輸入文案內容").max(3000).transform(stripControlChars),
+  tag: z.string().trim().max(32).transform(stripControlChars).default(""),
+  image_url: safeImageUrlSchema.nullable().optional().or(z.literal("")),
+  link_label: z.string().trim().max(40).transform(stripControlChars).default(""),
+  link_url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(isSafeLinkUrl, "按鈕連結僅支援安全網址或頁內錨點")
+    .default(""),
+  sort_order: z.number().int().min(-999).max(9999).default(0),
+  is_published: z.boolean().default(true),
+});
+
+export const publicCommentSchema = z.object({
+  targetType: z.enum(["submission", "card"]),
+  targetId: z.string().trim().min(1).max(80),
+  authorLabel: z
+    .string()
+    .trim()
+    .max(24)
+    .optional()
+    .transform((v) => stripControlChars(v || "匿名訪客") || "匿名訪客"),
+  content: z
+    .string()
+    .trim()
+    .min(2, "留言心得至少需要 2 個字")
+    .max(500, "留言心得不可超過 500 字")
+    .transform(stripControlChars),
+  website: z.string().max(100).optional(),
+});
+
+export const adminCommentPatchSchema = z.object({
+  status: z.enum(["published", "pending", "hidden", "blocked"]),
 });
 
 export const securitySettingsSchema = z.object({

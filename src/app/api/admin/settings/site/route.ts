@@ -46,6 +46,8 @@ export async function PUT(req: Request) {
          blocked_keywords = $7::jsonb,
          duplicate_window_minutes = $8,
          maintenance_mode = $9,
+         comments_enabled = $10,
+         comments_require_moderation = $11,
          updated_at = NOW()
      WHERE id = 'default'
      RETURNING *`,
@@ -59,6 +61,8 @@ export async function PUT(req: Request) {
       JSON.stringify(d.blocked_keywords),
       d.duplicate_window_minutes,
       d.maintenance_mode,
+      d.comments_enabled,
+      d.comments_require_moderation,
     ]
   );
 

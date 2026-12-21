@@ -127,6 +127,12 @@ export async function ensureDbReady(): Promise<void> {
       }
 
       await db.query(
+        `ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS comments_enabled BOOLEAN NOT NULL DEFAULT TRUE`
+      );
+      await db.query(
+        `ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS comments_require_moderation BOOLEAN NOT NULL DEFAULT FALSE`
+      );
+      await db.query(
         `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS card_number INTEGER`
       );
       await db.query(

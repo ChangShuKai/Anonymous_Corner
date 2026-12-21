@@ -32,6 +32,8 @@ const SUBMISSION_TABS = [
 ] as const;
 
 const CATEGORIES = [
+  "匿名提問",
+  "心得分享",
   "心事傾訴",
   "校園日常",
   "職場吐嘈",
