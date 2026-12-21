@@ -1,8 +1,7 @@
 "use client";
 
-import "@fontsource/lxgw-wenkai-tc/400.css";
-import "@fontsource/lxgw-wenkai-tc/700.css";
-import "@fontsource/zen-maru-gothic/700.css";
+import "@fontsource/yusei-magic/400.css";
+import "@fontsource/huninn/400.css";
 import {
   AlignCenter,
   AlignLeft,
@@ -434,7 +433,7 @@ export default function InstagramCardStudio({
     const serifFont =
       '"Noto Serif TC", "Songti TC", "PMingLiU", Georgia, serif';
     const handFont =
-      '"LXGW WenKai TC", "Zen Maru Gothic", "PingFang TC", "Microsoft JhengHei", sans-serif';
+      '"Yusei Magic", "Huninn", "PingFang TC", "Microsoft JhengHei", sans-serif';
     const monoFont = "ui-monospace, SFMono-Regular, Menlo, monospace";
     const numStr = formatFourDigitNumber(cardNumber);
     const formattedDate = formatSubmissionDate(createdAtIso, dateFormat);
@@ -442,9 +441,8 @@ export default function InstagramCardStudio({
     if (typeof document !== "undefined" && document.fonts) {
       const sampleChars = `${content}${numStr}#${formattedDate}${brandLabel}${category}${adminReply}`;
       await Promise.allSettled([
-        document.fonts.load(`700 48px "LXGW WenKai TC"`, sampleChars),
-        document.fonts.load(`400 48px "LXGW WenKai TC"`, sampleChars),
-        document.fonts.load(`700 48px "Zen Maru Gothic"`, sampleChars),
+        document.fonts.load(`400 48px "Yusei Magic"`, sampleChars),
+        document.fonts.load(`400 48px "Huninn"`, sampleChars),
       ]);
       await document.fonts.ready;
     }
@@ -472,7 +470,7 @@ export default function InstagramCardStudio({
       replyBg = "rgba(17, 17, 17, 0.045)";
       replyBorder = "rgba(17, 17, 17, 0.14)";
       bodyFontFamily = handFont;
-      bodyWeight = "700";
+      bodyWeight = "400";
 
       ctx.fillStyle = "#F3EDE4";
       ctx.fillRect(0, 0, W, H);
@@ -736,10 +734,10 @@ export default function InstagramCardStudio({
     const drawCornerNumber = (c: CardCorner) => {
       if (themeId === "corner-handwritten") {
         const label = `#${numStr}`;
-        ctx.font = `700 42px ${handFont}`;
+        ctx.font = `400 44px ${handFont}`;
         ctx.fillStyle = "#111111";
         const edgeX = c === "top-left" || c === "bottom-left" ? 56 : W - 56;
-        const edgeY = c === "top-left" || c === "top-right" ? 52 : H - 48;
+        const edgeY = c === "top-left" || c === "top-right" ? 48 : H - 44;
         ctx.textAlign =
           c === "top-left" || c === "bottom-left" ? "left" : "right";
         ctx.textBaseline =
@@ -807,17 +805,17 @@ export default function InstagramCardStudio({
     if (themeId === "corner-handwritten") {
       // Top-right ROC/AD date auto-updated from submission createdAtIso
       if (showDateStamp) {
-        ctx.font = `700 44px ${handFont}`;
+        ctx.font = `400 48px ${handFont}`;
         ctx.fillStyle = "#111111";
         ctx.textAlign = "right";
         ctx.textBaseline = "top";
-        const dateY = corner === "top-right" ? 114 : 52;
+        const dateY = corner === "top-right" ? 114 : 48;
         ctx.fillText(formattedDate, W - 56, dateY);
       }
 
       if (showCategory && category.trim()) {
         const catText = category.trim();
-        ctx.font = `700 24px ${handFont}`;
+        ctx.font = `400 24px ${handFont}`;
         const catW = ctx.measureText(catText).width + 28;
         const catH = 42;
         const catX = corner === "top-left" ? 56 : W - 56 - catW;
@@ -834,18 +832,18 @@ export default function InstagramCardStudio({
       // Bottom-left pastel gradient watermark ("匿名角落 ANONYMOUS CORNER")
       const cleanBrand = brandLabel.trim();
       if (cleanBrand) {
-        let bSize = 46;
-        ctx.font = `700 ${bSize}px ${handFont}`;
+        let bSize = 48;
+        ctx.font = `400 ${bSize}px ${handFont}`;
         const maxBrandW = W - 120;
         let bWidth = ctx.measureText(cleanBrand).width;
         while (bWidth > maxBrandW && bSize > 22) {
           bSize -= 2;
-          ctx.font = `700 ${bSize}px ${handFont}`;
+          ctx.font = `400 ${bSize}px ${handFont}`;
           bWidth = ctx.measureText(cleanBrand).width;
         }
         const alignRight = corner === "bottom-left";
-        const bx = alignRight ? W - 52 : 52;
-        const gradStart = alignRight ? W - 52 - bWidth : 52;
+        const bx = alignRight ? W - 46 : 46;
+        const gradStart = alignRight ? W - 46 - bWidth : 46;
         const brandGrad = ctx.createLinearGradient(
           gradStart,
           0,
@@ -858,7 +856,7 @@ export default function InstagramCardStudio({
         ctx.fillStyle = brandGrad;
         ctx.textAlign = alignRight ? "right" : "left";
         ctx.textBaseline = "bottom";
-        ctx.fillText(cleanBrand, bx, H - 46);
+        ctx.fillText(cleanBrand, bx, H - 38);
       }
     } else {
       if (showCategory && category.trim()) {
