@@ -1,5 +1,8 @@
 "use client";
 
+import "@fontsource/lxgw-wenkai-tc/400.css";
+import "@fontsource/lxgw-wenkai-tc/700.css";
+import "@fontsource/zen-maru-gothic/700.css";
 import {
   AlignCenter,
   AlignLeft,
@@ -17,7 +20,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AdminFetchFn, NotifyFn, SubmissionItem } from "./types";
 
 type CardCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
+type DateStampFormat = "roc" | "ad";
 type CardThemeId =
+  | "corner-handwritten"
   | "editorial-zine"
   | "vinyl-midnight"
   | "polaroid-frame"
@@ -34,6 +39,13 @@ interface CardTemplateMeta {
 }
 
 const CARD_TEMPLATES: CardTemplateMeta[] = [
+  {
+    id: "corner-handwritten",
+    name: "匿名手寫（預設）",
+    subtitle: "暖米底＋民國日期＋漸層署名字",
+    swatchBg: "#F3EDE4",
+    swatchAccent: "#111111",
+  },
   {
     id: "editorial-zine",
     name: "底片詩籤",
@@ -193,6 +205,33 @@ function wrapLinesSmart(
   return allLines;
 }
 
+function formatSubmissionDate(
+  iso: string,
+  format: DateStampFormat
+): string {
+  const date = new Date(iso);
+  const validDate = Number.isNaN(date.getTime()) ? new Date() : date;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Taipei",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(validDate);
+
+  const yearNum = Number(
+    parts.find((p) => p.type === "year")?.value || validDate.getFullYear()
+  );
+  const month =
+    parts.find((p) => p.type === "month")?.value ||
+    String(validDate.getMonth() + 1).padStart(2, "0");
+  const day =
+    parts.find((p) => p.type === "day")?.value ||
+    String(validDate.getDate()).padStart(2, "0");
+
+  const displayYear = format === "roc" ? String(yearNum - 1911) : String(yearNum);
+  return `${displayYear} / ${month} / ${day}`;
+}
+
 function formatFourDigitNumber(val: string): string {
   const digits = val.replace(/\D/g, "");
   if (!digits) return "0001";
@@ -253,19 +292,22 @@ export default function InstagramCardStudio({
   const [selectedId, setSelectedId] = useState<string>("");
 
   const [cardNumber, setCardNumber] = useState<string>("0001");
-  const [corner, setCorner] = useState<CardCorner>("top-right");
-  const [themeId, setThemeId] = useState<CardThemeId>("editorial-zine");
-  const [textAlign, setTextAlign] = useState<"left" | "center">("left");
+  const [corner, setCorner] = useState<CardCorner>("top-left");
+  const [themeId, setThemeId] = useState<CardThemeId>("corner-handwritten");
+  const [textAlign, setTextAlign] = useState<"left" | "center">("center");
   const [lineHeightRatio, setLineHeightRatio] = useState<number>(1.6);
   const [category, setCategory] = useState<string>("心事傾訴");
   const [content, setContent] = useState<string>(
-    "有時候只是需要一個不會被打擾的角落，把今天沒說出口的話安靜放下來。\n\n明天依然會天亮，辛苦了。"
+    "有時候只是需要一個不會被打擾的角落，把今天沒說出口的話安靜放下來。"
   );
   const [adminReply, setAdminReply] = useState<string>("");
   const [includeReply, setIncludeReply] = useState<boolean>(false);
-  const [showCategory, setShowCategory] = useState<boolean>(true);
+  const [showCategory, setShowCategory] = useState<boolean>(false);
   const [showDateStamp, setShowDateStamp] = useState<boolean>(true);
-  const [brandLabel, setBrandLabel] = useState<string>("匿名角落");
+  const [dateFormat, setDateFormat] = useState<DateStampFormat>("roc");
+  const [brandLabel, setBrandLabel] = useState<string>(
+    "匿名角落 ANONYMOUS CORNER"
+  );
   const [imageUrl, setImageUrl] = useState<string>("");
   const [includeImage, setIncludeImage] = useState<boolean>(true);
   const [createdAtIso, setCreatedAtIso] = useState<string>(
@@ -391,8 +433,21 @@ export default function InstagramCardStudio({
       '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif';
     const serifFont =
       '"Noto Serif TC", "Songti TC", "PMingLiU", Georgia, serif';
+    const handFont =
+      '"LXGW WenKai TC", "Zen Maru Gothic", "PingFang TC", "Microsoft JhengHei", sans-serif';
     const monoFont = "ui-monospace, SFMono-Regular, Menlo, monospace";
     const numStr = formatFourDigitNumber(cardNumber);
+    const formattedDate = formatSubmissionDate(createdAtIso, dateFormat);
+
+    if (typeof document !== "undefined" && document.fonts) {
+      const sampleChars = `${content}${numStr}#${formattedDate}${brandLabel}${category}${adminReply}`;
+      await Promise.allSettled([
+        document.fonts.load(`700 48px "LXGW WenKai TC"`, sampleChars),
+        document.fonts.load(`400 48px "LXGW WenKai TC"`, sampleChars),
+        document.fonts.load(`700 48px "Zen Maru Gothic"`, sampleChars),
+      ]);
+      await document.fonts.ready;
+    }
 
     let textColor = "#1f1d1b";
     let mutedColor = "#78716c";
@@ -400,6 +455,7 @@ export default function InstagramCardStudio({
     let replyBg = "rgba(0,0,0,0.035)";
     let replyBorder = "rgba(0,0,0,0.12)";
     let bodyFontFamily = sansFont;
+    let bodyWeight = "500";
 
     let contentLeft = 108;
     let contentRight = W - 108;
@@ -408,7 +464,26 @@ export default function InstagramCardStudio({
     let bodyTop = 210;
     let bodyBottom = H - 200;
 
-    if (themeId === "editorial-zine") {
+    if (themeId === "corner-handwritten") {
+      // Exact match to reference card: flat warm cream #F3EDE4, ROC date top-right, #0001 top-left, centered dark ink, gradient brand bottom-left
+      textColor = "#111111";
+      mutedColor = "#57534E";
+      accentColor = "#111111";
+      replyBg = "rgba(17, 17, 17, 0.045)";
+      replyBorder = "rgba(17, 17, 17, 0.14)";
+      bodyFontFamily = handFont;
+      bodyWeight = "700";
+
+      ctx.fillStyle = "#F3EDE4";
+      ctx.fillRect(0, 0, W, H);
+
+      contentLeft = 88;
+      contentRight = W - 88;
+      topBarY = 56;
+      bottomBarY = H - 52;
+      bodyTop = 180;
+      bodyBottom = H - 170;
+    } else if (themeId === "editorial-zine") {
       textColor = "#24201D";
       mutedColor = "#7C7268";
       accentColor = "#8C5E3C";
@@ -659,6 +734,20 @@ export default function InstagramCardStudio({
     const contentWidth = contentRight - contentLeft;
 
     const drawCornerNumber = (c: CardCorner) => {
+      if (themeId === "corner-handwritten") {
+        const label = `#${numStr}`;
+        ctx.font = `700 42px ${handFont}`;
+        ctx.fillStyle = "#111111";
+        const edgeX = c === "top-left" || c === "bottom-left" ? 56 : W - 56;
+        const edgeY = c === "top-left" || c === "top-right" ? 52 : H - 48;
+        ctx.textAlign =
+          c === "top-left" || c === "bottom-left" ? "left" : "right";
+        ctx.textBaseline =
+          c === "top-left" || c === "top-right" ? "top" : "bottom";
+        ctx.fillText(label, edgeX, edgeY);
+        return;
+      }
+
       const label =
         themeId === "broadsheet-press"
           ? `NO.${numStr}`
@@ -715,73 +804,125 @@ export default function InstagramCardStudio({
 
     drawCornerNumber(corner);
 
-    if (showCategory && category.trim()) {
-      const catText = category.trim();
-      ctx.font = `600 25px ${sansFont}`;
-      const catW = ctx.measureText(catText).width + 28;
-      const catH = 48;
-      const catX = corner === "top-left" ? contentRight - catW : contentLeft;
-      const catY = topBarY;
-
-      if (themeId === "broadsheet-press") {
-        ctx.strokeStyle = "#141413";
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(catX, catY, catW, catH);
-        ctx.fillStyle = "#141413";
-      } else if (themeId === "editorial-zine") {
-        ctx.fillStyle = "#EAE2D5";
-        ctx.fillRect(catX, catY, catW, catH);
-        ctx.fillStyle = "#4A4139";
-      } else if (themeId === "matcha-journal") {
-        ctx.fillStyle = "#DCE6D5";
-        ctx.fillRect(catX, catY, catW, catH);
-        ctx.fillStyle = "#1C2E23";
-      } else if (themeId === "vinyl-midnight" || themeId === "neon-city") {
-        ctx.fillStyle = "rgba(255,255,255,0.08)";
-        drawRoundedRect(
-          ctx,
-          catX,
-          catY,
-          catW,
-          catH,
-          themeId === "neon-city" ? 2 : 8
-        );
-        ctx.fill();
-        ctx.fillStyle = "#E4E4E7";
-      } else {
-        ctx.fillStyle = "#EFEAE0";
-        drawRoundedRect(ctx, catX, catY, catW, catH, 4);
-        ctx.fill();
-        ctx.fillStyle = "#44403C";
+    if (themeId === "corner-handwritten") {
+      // Top-right ROC/AD date auto-updated from submission createdAtIso
+      if (showDateStamp) {
+        ctx.font = `700 44px ${handFont}`;
+        ctx.fillStyle = "#111111";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "top";
+        const dateY = corner === "top-right" ? 114 : 52;
+        ctx.fillText(formattedDate, W - 56, dateY);
       }
 
-      ctx.textBaseline = "middle";
-      ctx.textAlign = "center";
-      ctx.fillText(catText, catX + catW / 2, catY + catH / 2 + 1);
-    }
+      if (showCategory && category.trim()) {
+        const catText = category.trim();
+        ctx.font = `700 24px ${handFont}`;
+        const catW = ctx.measureText(catText).width + 28;
+        const catH = 42;
+        const catX = corner === "top-left" ? 56 : W - 56 - catW;
+        const catY = corner === "top-left" ? 112 : 112;
+        ctx.fillStyle = "rgba(17, 17, 17, 0.08)";
+        drawRoundedRect(ctx, catX, catY, catW, catH, 999);
+        ctx.fill();
+        ctx.fillStyle = "#33302E";
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "center";
+        ctx.fillText(catText, catX + catW / 2, catY + catH / 2 + 1);
+      }
 
-    // Bottom signature + optional date stamp
-    const dateLabel = showDateStamp
-      ? new Date(createdAtIso).toLocaleDateString("zh-TW", {
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-        })
-      : "";
-    const bottomText = [brandLabel.trim(), dateLabel]
-      .filter(Boolean)
-      .join("  ·  ");
+      // Bottom-left pastel gradient watermark ("匿名角落 ANONYMOUS CORNER")
+      const cleanBrand = brandLabel.trim();
+      if (cleanBrand) {
+        let bSize = 46;
+        ctx.font = `700 ${bSize}px ${handFont}`;
+        const maxBrandW = W - 120;
+        let bWidth = ctx.measureText(cleanBrand).width;
+        while (bWidth > maxBrandW && bSize > 22) {
+          bSize -= 2;
+          ctx.font = `700 ${bSize}px ${handFont}`;
+          bWidth = ctx.measureText(cleanBrand).width;
+        }
+        const alignRight = corner === "bottom-left";
+        const bx = alignRight ? W - 52 : 52;
+        const gradStart = alignRight ? W - 52 - bWidth : 52;
+        const brandGrad = ctx.createLinearGradient(
+          gradStart,
+          0,
+          gradStart + bWidth,
+          0
+        );
+        brandGrad.addColorStop(0, "#F39D9D");
+        brandGrad.addColorStop(0.5, "#D89FE6");
+        brandGrad.addColorStop(1, "#B89FF2");
+        ctx.fillStyle = brandGrad;
+        ctx.textAlign = alignRight ? "right" : "left";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(cleanBrand, bx, H - 46);
+      }
+    } else {
+      if (showCategory && category.trim()) {
+        const catText = category.trim();
+        ctx.font = `600 25px ${sansFont}`;
+        const catW = ctx.measureText(catText).width + 28;
+        const catH = 48;
+        const catX = corner === "top-left" ? contentRight - catW : contentLeft;
+        const catY = topBarY;
 
-    if (bottomText) {
-      ctx.font = `600 24px ${sansFont}`;
-      ctx.fillStyle = mutedColor;
-      ctx.textBaseline = "middle";
-      if (corner === "bottom-left") {
-        ctx.textAlign = "right";
-        ctx.fillText(bottomText, contentRight, bottomBarY - 24);
-      } else {
-        ctx.textAlign = "left";
-        ctx.fillText(bottomText, contentLeft, bottomBarY - 24);
+        if (themeId === "broadsheet-press") {
+          ctx.strokeStyle = "#141413";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(catX, catY, catW, catH);
+          ctx.fillStyle = "#141413";
+        } else if (themeId === "editorial-zine") {
+          ctx.fillStyle = "#EAE2D5";
+          ctx.fillRect(catX, catY, catW, catH);
+          ctx.fillStyle = "#4A4139";
+        } else if (themeId === "matcha-journal") {
+          ctx.fillStyle = "#DCE6D5";
+          ctx.fillRect(catX, catY, catW, catH);
+          ctx.fillStyle = "#1C2E23";
+        } else if (themeId === "vinyl-midnight" || themeId === "neon-city") {
+          ctx.fillStyle = "rgba(255,255,255,0.08)";
+          drawRoundedRect(
+            ctx,
+            catX,
+            catY,
+            catW,
+            catH,
+            themeId === "neon-city" ? 2 : 8
+          );
+          ctx.fill();
+          ctx.fillStyle = "#E4E4E7";
+        } else {
+          ctx.fillStyle = "#EFEAE0";
+          drawRoundedRect(ctx, catX, catY, catW, catH, 4);
+          ctx.fill();
+          ctx.fillStyle = "#44403C";
+        }
+
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "center";
+        ctx.fillText(catText, catX + catW / 2, catY + catH / 2 + 1);
+      }
+
+      // Bottom signature + optional date stamp
+      const dateLabel = showDateStamp ? formattedDate : "";
+      const bottomText = [brandLabel.trim(), dateLabel]
+        .filter(Boolean)
+        .join("  ·  ");
+
+      if (bottomText) {
+        ctx.font = `600 24px ${sansFont}`;
+        ctx.fillStyle = mutedColor;
+        ctx.textBaseline = "middle";
+        if (corner === "bottom-left") {
+          ctx.textAlign = "right";
+          ctx.fillText(bottomText, contentRight, bottomBarY - 24);
+        } else {
+          ctx.textAlign = "left";
+          ctx.fillText(bottomText, contentLeft, bottomBarY - 24);
+        }
       }
     }
 
@@ -791,7 +932,11 @@ export default function InstagramCardStudio({
 
     const trimmedReply = includeReply ? adminReply.trim() : "";
     const minSize = 24;
-    const startSize = autoFit ? 54 : manualFontSize;
+    const startSize = autoFit
+      ? themeId === "corner-handwritten"
+        ? 68
+        : 54
+      : manualFontSize;
 
     let chosenSize = startSize;
     let bodyLines: string[] = [];
@@ -800,7 +945,7 @@ export default function InstagramCardStudio({
     let didOverflow = false;
 
     const measureTotalHeight = (fontSize: number) => {
-      ctx.font = `500 ${fontSize}px ${bodyFontFamily}`;
+      ctx.font = `${bodyWeight} ${fontSize}px ${bodyFontFamily}`;
       const bLines = wrapLinesSmart(ctx, content || " ", contentWidth);
       const lineH = Math.round(fontSize * lineHeightRatio);
       const bodyH = bLines.length * lineH;
@@ -860,7 +1005,11 @@ export default function InstagramCardStudio({
 
     let cursorY =
       totalContentH < availableH
-        ? bodyTop + Math.round((availableH - totalContentH) * 0.44)
+        ? bodyTop +
+          Math.round(
+            (availableH - totalContentH) *
+              (themeId === "corner-handwritten" ? 0.48 : 0.44)
+          )
         : bodyTop;
 
     if (imgEl && imgBoxH > 0) {
@@ -901,7 +1050,7 @@ export default function InstagramCardStudio({
       cursorY += imgBoxH + imgGap;
     }
 
-    ctx.font = `500 ${chosenSize}px ${bodyFontFamily}`;
+    ctx.font = `${bodyWeight} ${chosenSize}px ${bodyFontFamily}`;
     ctx.fillStyle = textColor;
     ctx.textAlign = textAlign === "center" ? "center" : "left";
     ctx.textBaseline = "top";
@@ -951,6 +1100,7 @@ export default function InstagramCardStudio({
     content,
     corner,
     createdAtIso,
+    dateFormat,
     imageUrl,
     includeImage,
     includeReply,
@@ -982,17 +1132,22 @@ export default function InstagramCardStudio({
 
   function loadBeginnerSample() {
     setSelectedId("");
+    setThemeId("corner-handwritten");
+    setCorner("top-left");
+    setTextAlign("center");
+    setDateFormat("roc");
+    setShowDateStamp(true);
+    setShowCategory(false);
+    setBrandLabel("匿名角落 ANONYMOUS CORNER");
     setCategory("心事傾訴");
     setCardNumber("0001");
-    setContent(
-      "今天下班路上看到很美的晚霞，忽然覺得這陣子的辛苦好像也沒那麼沉重了。\n\n希望看到這則貼文的你，今晚也能好好休息。"
-    );
-    setAdminReply("晚安，記得給自己一點喘息的空間。");
-    setIncludeReply(true);
+    setContent("我好想睡覺~");
+    setAdminReply("");
+    setIncludeReply(false);
     setImageUrl("");
     setIncludeImage(false);
     setCreatedAtIso(new Date().toISOString());
-    notify("success", "已載入範例投稿，可自由切換 6 種版型與對齊方式");
+    notify("success", "已載入範例卡片，可直接微調或切換 7 款原創版型");
   }
 
   async function saveCardMeta(markPublished: boolean) {
@@ -1042,7 +1197,7 @@ export default function InstagramCardStudio({
           </button>
         </div>
         <p className="mt-1.5 text-xs leading-relaxed opacity-90">
-          ① 選擇投稿（或點「套用範例」）→ ② 挑選 6 款原創編輯版型、調整對齊與 4 位數編號角落 → ③ 點擊「下載 3:4 圖片」並一鍵「複製 IG 文案」即可直接發到 Instagram。
+          ① 選擇投稿（或點「套用範例」）→ ② 預設已套用暖米手寫風格（左上角編號、右上角自動對應投稿民國日期、置中內文與左下角漸層署名字），亦可切換共 7 款版型 → ③ 點擊「下載 3:4 圖片」並一鍵「複製 IG 文案」即可發到 Instagram。
         </p>
       </div>
 
@@ -1177,7 +1332,7 @@ export default function InstagramCardStudio({
 
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-              原創版型風格（6 款獨立構圖）
+              原創版型風格（含預設匿名手寫等 7 款構圖）
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {CARD_TEMPLATES.map((t) => (
@@ -1266,7 +1421,7 @@ export default function InstagramCardStudio({
                 <input
                   type="range"
                   min={24}
-                  max={64}
+                  max={80}
                   step={2}
                   value={manualFontSize}
                   onChange={(e) => setManualFontSize(Number(e.target.value))}
@@ -1331,8 +1486,34 @@ export default function InstagramCardStudio({
                 onChange={(e) => setShowDateStamp(e.target.checked)}
                 className="h-4 w-4 rounded border-slate-300"
               />
-              顯示日期印記
+              顯示右上角投稿日期
             </label>
+            {showDateStamp && (
+              <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setDateFormat("roc")}
+                  className={`rounded-md px-2 py-1 font-semibold transition ${
+                    dateFormat === "roc"
+                      ? "bg-indigo-600 text-white"
+                      : "text-slate-600 hover:bg-white"
+                  }`}
+                >
+                  民國（115 / MM / DD）
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDateFormat("ad")}
+                  className={`rounded-md px-2 py-1 font-semibold transition ${
+                    dateFormat === "ad"
+                      ? "bg-indigo-600 text-white"
+                      : "text-slate-600 hover:bg-white"
+                  }`}
+                >
+                  西元（2026 / MM / DD）
+                </button>
+              </div>
+            )}
             <label className="inline-flex items-center gap-2">
               <input
                 type="checkbox"
