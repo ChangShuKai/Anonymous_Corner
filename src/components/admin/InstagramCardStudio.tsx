@@ -245,6 +245,7 @@ export default function InstagramCardStudio({
   const loadedImageRef = useRef<{ url: string; el: HTMLImageElement } | null>(
     null
   );
+  const initializedRef = useRef<boolean>(false);
 
   const applySubmission = useCallback((sub: SubmissionItem) => {
     setSelectedId(sub.id);
@@ -266,22 +267,25 @@ export default function InstagramCardStudio({
         "/api/admin/submissions?tab=all&page=1"
       );
       setSubmissions(res.items);
-      if (preselectedSubmission) {
-        applySubmission(preselectedSubmission);
-      } else if (res.items.length > 0 && !selectedId) {
-        const preferred =
-          res.items.find((i) => i.status === "queued") ||
-          res.items.find((i) => i.status === "published") ||
-          res.items.find((i) => i.status === "pending_reply") ||
-          res.items[0];
-        if (preferred) applySubmission(preferred);
+      if (!initializedRef.current) {
+        initializedRef.current = true;
+        if (preselectedSubmission) {
+          applySubmission(preselectedSubmission);
+        } else if (res.items.length > 0) {
+          const preferred =
+            res.items.find((i) => i.status === "queued") ||
+            res.items.find((i) => i.status === "published") ||
+            res.items.find((i) => i.status === "pending_reply") ||
+            res.items[0];
+          if (preferred) applySubmission(preferred);
+        }
       }
     } catch (err) {
       notify("error", err instanceof Error ? err.message : "載入投稿清單失敗");
     } finally {
       setLoadingSubs(false);
     }
-  }, [adminFetch, applySubmission, notify, preselectedSubmission, selectedId]);
+  }, [adminFetch, applySubmission, notify, preselectedSubmission]);
 
   useEffect(() => {
     void loadSubmissions();
