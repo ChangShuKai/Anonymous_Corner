@@ -72,6 +72,7 @@ interface DashboardData {
     duplicate: number;
     total: number;
   };
+  categoryBreakdown?: Array<{ category: string; count: number }>;
   publishedAnnouncements: number;
   activeImages: number;
   activeSessions: number;
@@ -112,6 +113,7 @@ export default function AdminConsoleClient({
   const [submissionsTab, setSubmissionsTab] = useState<string>("pending_reply");
   const [cardDraftSubmission, setCardDraftSubmission] =
     useState<SubmissionItem | null>(null);
+  const [pendingBadge, setPendingBadge] = useState<number>(0);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -223,8 +225,15 @@ export default function AdminConsoleClient({
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 {!sidebarCollapsed && (
-                  <span className="truncate">{item.label}</span>
+                  <span className="flex-1 truncate text-left">{item.label}</span>
                 )}
+                {!sidebarCollapsed &&
+                  item.key === "submissions" &&
+                  pendingBadge > 0 && (
+                    <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-slate-950">
+                      {pendingBadge}
+                    </span>
+                  )}
               </button>
             );
           })}
@@ -340,6 +349,7 @@ export default function AdminConsoleClient({
             <DashboardView
               adminFetch={adminFetch}
               notify={notify}
+              onPendingLoaded={setPendingBadge}
               onNavigate={(mod, tab) => {
                 if (tab) setSubmissionsTab(tab);
                 setActiveModule(mod);
@@ -416,13 +426,36 @@ export default function AdminConsoleClient({
 }
 
 /* ==================== 1. 儀表板 ==================== */
+const ACTION_LABELS: Record<string, string> = {
+  LOGIN_SUCCESS: "登入成功",
+  LOGIN_FAILED: "登入失敗",
+  LOGIN_LOCKED: "登入已鎖定",
+  LOGOUT: "登出",
+  PASSWORD_CHANGED: "已變更密碼",
+  SUBMISSION_APPROVED: "審核通過投稿",
+  SUBMISSION_PUBLISHED: "發布投稿",
+  SUBMISSION_REJECTED: "拒絕投稿",
+  SUBMISSION_EDITED: "編輯投稿",
+  SUBMISSION_DELETED: "刪除投稿",
+  HOMEPAGE_UPDATED: "更新首頁設定",
+  SITE_SETTINGS_UPDATED: "更新網站設定",
+  SECURITY_SETTINGS_UPDATED: "更新安全設定",
+  ANNOUNCEMENT_CREATED: "新增公告",
+  ANNOUNCEMENT_UPDATED: "更新公告",
+  ANNOUNCEMENT_DELETED: "刪除公告",
+  IMAGE_CREATED: "新增圖片",
+  IMAGE_DELETED: "刪除圖片",
+};
+
 function DashboardView({
   adminFetch,
   notify,
+  onPendingLoaded,
   onNavigate,
 }: {
   adminFetch: AdminFetchFn;
   notify: NotifyFn;
+  onPendingLoaded: (count: number) => void;
   onNavigate: (mod: AdminModuleKey, submissionTab?: string) => void;
 }) {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -433,12 +466,13 @@ function DashboardView({
     try {
       const res = await adminFetch<DashboardData>("/api/admin/dashboard");
       setData(res);
+      onPendingLoaded(res.counts.pending_reply ?? 0);
     } catch (err) {
       notify("error", err instanceof Error ? err.message : "載入儀表板失敗");
     } finally {
       setLoading(false);
     }
-  }, [adminFetch, notify]);
+  }, [adminFetch, notify, onPendingLoaded]);
 
   useEffect(() => {
     void loadDashboard();
@@ -649,7 +683,7 @@ function DashboardView({
               >
                 <div>
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    {a.action}
+                    {ACTION_LABELS[a.action] || a.action}
                   </span>
                   <span className="ml-2 text-slate-500 dark:text-slate-400">
                     {a.actor_email || "—"}
@@ -663,6 +697,39 @@ function DashboardView({
           </div>
         </div>
       </div>
+
+      {/* Category Breakdown */}
+      {data.categoryBreakdown && data.categoryBreakdown.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3 dark:border-slate-800 dark:bg-slate-900">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            投稿分類分佈統計
+          </h3>
+          <div className="space-y-2.5">
+            {data.categoryBreakdown.map((item) => {
+              const pct =
+                data.counts.total > 0
+                  ? Math.round((item.count / data.counts.total) * 100)
+                  : 0;
+              return (
+                <div key={item.category} className="space-y-1 text-xs">
+                  <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
+                    <span className="font-medium">{item.category}</span>
+                    <span className="font-mono text-slate-500 dark:text-slate-400">
+                      {item.count} 筆 ({pct}%)
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    <div
+                      className="h-full rounded-full bg-indigo-600 dark:bg-indigo-500"
+                      style={{ width: `${Math.max(4, pct)}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

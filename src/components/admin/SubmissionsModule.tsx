@@ -874,7 +874,24 @@ export default function SubmissionsModule({
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-200 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200 pt-4">
+                <div>
+                  {onOpenIgCard && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = selected;
+                        setSelected(null);
+                        onOpenIgCard(target);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300"
+                    >
+                      <Instagram className="h-4 w-4" />
+                      製作 IG 卡片
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setSelected(null)}
@@ -913,6 +930,7 @@ export default function SubmissionsModule({
                   <Send className="h-4 w-4" />
                   儲存並發布
                 </button>
+                </div>
               </div>
             </form>
           </div>

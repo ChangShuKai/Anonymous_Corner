@@ -7,10 +7,11 @@ import {
   Loader2,
   Megaphone,
   MessageSquareHeart,
+  Search,
   Send,
   X,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import ThemeToggle from "./ThemeToggle";
 
 export interface PublicHomeData {
@@ -157,8 +158,26 @@ export default function PublicHomeClient({
     type: "success" | "error";
     message: string;
   } | null>(null);
+  const [wallCategory, setWallCategory] = useState<string>("全部");
+  const [wallSearch, setWallSearch] = useState<string>("");
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const filteredPosts = useMemo(() => {
+    const q = wallSearch.trim().toLowerCase();
+    return posts.filter((p) => {
+      if (wallCategory !== "全部" && p.category !== wallCategory) return false;
+      if (
+        q &&
+        !p.content.toLowerCase().includes(q) &&
+        !(p.admin_reply || "").toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [posts, wallCategory, wallSearch]);
 
   async function handlePhotoSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -361,7 +380,13 @@ export default function PublicHomeClient({
                     >
                       你想說的話
                     </label>
-                    <span className="text-xs text-neutral-400 dark:text-neutral-500 tabular-nums">
+                    <span
+                      className={`text-xs tabular-nums ${
+                        content.length >= maxLen * 0.9
+                          ? "font-semibold text-amber-600 dark:text-amber-400"
+                          : "text-neutral-400 dark:text-neutral-500"
+                      }`}
+                    >
                       {content.length} / {maxLen}
                     </span>
                   </div>
@@ -372,6 +397,18 @@ export default function PublicHomeClient({
                     maxLength={maxLen}
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (
+                        (e.ctrlKey || e.metaKey) &&
+                        e.key === "Enter" &&
+                        !submitting &&
+                        !photoBusy &&
+                        content.trim().length >= 4
+                      ) {
+                        e.preventDefault();
+                        void handleSubmit(e as unknown as React.FormEvent);
+                      }
+                    }}
                     placeholder="安靜地寫下你的故事、心事或想說的話..."
                     className="w-full resize-y rounded-2xl border border-neutral-200 bg-neutral-50/50 px-4 py-3.5 text-sm leading-relaxed text-neutral-900 placeholder-neutral-400 focus:border-neutral-900 focus:bg-white focus:outline-none dark:border-neutral-800 dark:bg-neutral-950/60 dark:text-neutral-100 dark:placeholder-neutral-500 dark:focus:border-neutral-400 dark:focus:bg-neutral-950 transition"
                   />
@@ -469,25 +506,56 @@ export default function PublicHomeClient({
             id="wall-section"
             className="mx-auto max-w-4xl px-4 pb-16 sm:px-6"
           >
-            <div className="mb-5 flex items-center justify-between">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-bold text-neutral-900 dark:text-neutral-100">
                 匿名角落牆
               </h2>
               <span className="text-xs text-neutral-500 dark:text-neutral-400">
-                共 {posts.length} 則公開投稿
+                共 {filteredPosts.length} 則公開投稿
               </span>
             </div>
 
-            {posts.length === 0 ? (
+            {posts.length > 0 && (
+              <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap gap-1.5">
+                  {(["全部", ...CATEGORIES] as const).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setWallCategory(cat)}
+                      className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                        wallCategory === cat
+                          ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
+                          : "bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative w-full sm:w-52">
+                  <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+                  <input
+                    type="text"
+                    value={wallSearch}
+                    onChange={(e) => setWallSearch(e.target.value)}
+                    placeholder="搜尋關鍵字..."
+                    className="w-full rounded-xl border border-neutral-200 bg-white py-1.5 pl-8 pr-3 text-xs text-neutral-800 placeholder-neutral-400 focus:border-neutral-900 focus:outline-none dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 dark:focus:border-neutral-400"
+                  />
+                </div>
+              </div>
+            )}
+
+            {filteredPosts.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-10 text-center text-sm text-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-500">
-                目前尚無公開投稿
+                {posts.length === 0 ? "目前尚無公開投稿" : "沒有符合條件的投稿"}
               </div>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
-                {posts.map((post) => (
+                {filteredPosts.map((post) => (
                   <article
                     key={post.id}
-                    className="flex flex-col justify-between rounded-2xl border border-neutral-200/90 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900"
+                    className="flex flex-col justify-between rounded-2xl border border-neutral-200/90 bg-white p-5 hover:border-neutral-300 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-neutral-700 transition"
                   >
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
@@ -501,13 +569,17 @@ export default function PublicHomeClient({
                         </span>
                       </div>
                       {post.image_url && (
-                        <div className="overflow-hidden rounded-xl border border-neutral-100 dark:border-neutral-800">
+                        <button
+                          type="button"
+                          onClick={() => setLightboxUrl(post.image_url)}
+                          className="block w-full overflow-hidden rounded-xl border border-neutral-100 dark:border-neutral-800 cursor-zoom-in"
+                        >
                           <img
                             src={post.image_url}
                             alt="投稿附圖"
-                            className="max-h-64 w-full object-cover"
+                            className="max-h-64 w-full object-cover hover:scale-[1.01] transition-transform"
                           />
-                        </div>
+                        </button>
                       )}
                       <p className="text-sm leading-relaxed text-neutral-800 dark:text-neutral-200 whitespace-pre-wrap break-words">
                         {post.content}
@@ -536,6 +608,28 @@ export default function PublicHomeClient({
           {site.footer_text}
         </div>
       </footer>
+
+      {lightboxUrl && (
+        <div
+          onClick={() => setLightboxUrl(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxUrl(null)}
+            aria-label="關閉大圖預覽"
+            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <img
+            src={lightboxUrl}
+            alt="圖片放大預覽"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] max-w-[92vw] rounded-2xl object-contain shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 }

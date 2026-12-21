@@ -8,6 +8,7 @@ export async function GET(req: Request) {
 
   const [
     statusCountsRes,
+    categoryCountsRes,
     announcementsRes,
     imagesRes,
     activeSessionsRes,
@@ -17,6 +18,12 @@ export async function GET(req: Request) {
   ] = await Promise.all([
     query<{ status: string; cnt: string }>(
       `SELECT status, COUNT(*)::text AS cnt FROM submissions GROUP BY status`
+    ),
+    query<{ category: string; cnt: string }>(
+      `SELECT category, COUNT(*)::text AS cnt
+       FROM submissions
+       GROUP BY category
+       ORDER BY COUNT(*) DESC`
     ),
     query<{ cnt: string }>(
       `SELECT COUNT(*)::text AS cnt FROM announcements WHERE is_published = TRUE`
@@ -68,6 +75,10 @@ export async function GET(req: Request) {
 
   return NextResponse.json({
     counts,
+    categoryBreakdown: categoryCountsRes.rows.map((r) => ({
+      category: r.category,
+      count: Number(r.cnt),
+    })),
     publishedAnnouncements: Number(announcementsRes.rows[0]?.cnt ?? "0"),
     activeImages: Number(imagesRes.rows[0]?.cnt ?? "0"),
     activeSessions: Number(activeSessionsRes.rows[0]?.cnt ?? "0"),
