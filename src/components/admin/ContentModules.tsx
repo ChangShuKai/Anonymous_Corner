@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import BeginnerGuide from "./BeginnerGuide";
 import type { AdminFetchFn, NotifyFn } from "./types";
 
 /* ==================== 3. 首頁管理 ==================== */
@@ -112,11 +113,33 @@ export function HomepageModule({
     );
   }
 
+  function applyHomepageSample() {
+    setForm((prev) => ({
+      ...prev,
+      hero_badge: "安全匿名樹洞",
+      hero_title: "把說不出口的話，安心留在這裡",
+      hero_subtitle: "不需要帳號，安靜地留下你的故事、心事或日常片段。",
+      cta_primary_label: "寫下心情",
+      cta_secondary_label: "逛逛匿名牆",
+      guidelines_title: "匿名牆小公約",
+      guidelinesText:
+        "請勿公開他人真實姓名與聯絡方式\n禁止惡意人身攻擊與廣告洗版\n每則投稿都會經過管理員審核",
+    }));
+    notify("success", "已套用首頁範例文字，記得點擊「儲存首頁設定」生效");
+  }
+
   return (
-    <form
-      onSubmit={handleSave}
-      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5 max-w-3xl"
-    >
+    <div className="space-y-5 max-w-3xl">
+      <BeginnerGuide
+        title="首頁管理說明"
+        description="這裡控制公開首頁上方的大標題與副標題文字，以及是否要在前台顯示「公告」與「公開匿名牆」。不清楚怎麼寫時，可先套用右側範例。"
+        sampleLabel="一鍵套用推薦範例"
+        onApplySample={applyHomepageSample}
+      />
+      <form
+        onSubmit={handleSave}
+        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5"
+      >
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="block text-xs font-semibold text-slate-600 mb-1.5">
@@ -255,6 +278,7 @@ export function HomepageModule({
         </button>
       </div>
     </form>
+    </div>
   );
 }
 
@@ -381,6 +405,10 @@ export function ImagesModule({
 
   return (
     <div className="space-y-6">
+      <BeginnerGuide
+        title="圖片管理說明"
+        description="可貼上安全的 https:// 圖片連結，或直接點「從裝置選擇圖片」上傳（支援 PNG / JPG / WebP / GIF）。例：名稱填「十月主題橫幅」、用途選「橫幅 Banner」。"
+      />
       <form
         onSubmit={handleCreate}
         className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4"
@@ -691,8 +719,26 @@ export function AnnouncementsModule({
     }
   }
 
+  function applyAnnouncementSample() {
+    setForm({
+      title: "歡迎來到匿名角落｜投稿小提醒",
+      content:
+        "這裡是大家的樹洞，送出前請確認不包含他人真實姓名或隱私資訊；管理員審核後會精選製作為 IG 卡片或公開於匿名牆。",
+      level: "info",
+      is_pinned: true,
+      is_published: true,
+    });
+    notify("success", "已帶入公告範例內容，可直接點「新增公告」發布");
+  }
+
   return (
     <div className="space-y-6">
+      <BeginnerGuide
+        title="公告管理說明"
+        description="公告會顯示在公開前台投稿框上方，適合用來通知活動、徵稿主題或版規提醒。勾選「置頂顯示」可固定在最上方。"
+        sampleLabel="帶入範例公告"
+        onApplySample={applyAnnouncementSample}
+      />
       <form
         onSubmit={handleCreate}
         className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4 max-w-3xl"

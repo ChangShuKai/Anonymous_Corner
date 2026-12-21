@@ -60,6 +60,7 @@ export const SCHEMA_STATEMENTS: string[] = [
     moderation_note TEXT,
     block_reason TEXT,
     image_url TEXT,
+    card_number INTEGER,
     published_at TIMESTAMPTZ,
     reviewed_by TEXT,
     reviewed_at TIMESTAMPTZ,

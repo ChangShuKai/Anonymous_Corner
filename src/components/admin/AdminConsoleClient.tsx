@@ -10,6 +10,7 @@ import {
   Home,
   Image as ImageIcon,
   Inbox,
+  Instagram,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -28,6 +29,8 @@ import {
   HomepageModule,
   ImagesModule,
 } from "./ContentModules";
+import BeginnerGuide from "./BeginnerGuide";
+import InstagramCardStudio from "./InstagramCardStudio";
 import {
   AuditLogModule,
   SecurityModule,
@@ -39,6 +42,7 @@ import type {
   AdminFetchFn,
   AdminModuleKey,
   NotifyFn,
+  SubmissionItem,
   ToastMessage,
 } from "./types";
 
@@ -49,6 +53,7 @@ const NAV_ITEMS: Array<{
 }> = [
   { key: "dashboard", label: "儀表板", icon: LayoutDashboard },
   { key: "submissions", label: "投稿管理", icon: Inbox },
+  { key: "ig_card", label: "IG 卡片生成", icon: Instagram },
   { key: "homepage", label: "首頁管理", icon: Home },
   { key: "images", label: "圖片管理", icon: ImageIcon },
   { key: "announcements", label: "公告管理", icon: Megaphone },
@@ -105,6 +110,8 @@ export default function AdminConsoleClient({
   const router = useRouter();
   const [activeModule, setActiveModule] = useState<AdminModuleKey>("dashboard");
   const [submissionsTab, setSubmissionsTab] = useState<string>("pending_reply");
+  const [cardDraftSubmission, setCardDraftSubmission] =
+    useState<SubmissionItem | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -344,6 +351,17 @@ export default function AdminConsoleClient({
               adminFetch={adminFetch}
               notify={notify}
               initialTab={submissionsTab}
+              onOpenIgCard={(item) => {
+                setCardDraftSubmission(item);
+                setActiveModule("ig_card");
+              }}
+            />
+          )}
+          {activeModule === "ig_card" && (
+            <InstagramCardStudio
+              adminFetch={adminFetch}
+              notify={notify}
+              preselectedSubmission={cardDraftSubmission}
             />
           )}
           {activeModule === "homepage" && (
@@ -464,6 +482,12 @@ function DashboardView({
 
   return (
     <div className="space-y-6">
+      <BeginnerGuide
+        title="歡迎來到管理後台｜快速上手指南"
+        description="日常流程：① 到「投稿管理」審核新投稿 → ② 點「IG 卡片」自動生成 3:4 貼文圖片並下載發到 Instagram → ③ 若需公開在網站上，點「發布」即可顯示於匿名牆。"
+        sampleLabel="前往 IG 卡片工作室"
+        onApplySample={() => onNavigate("ig_card")}
+      />
       <div className="flex items-center justify-between">
         <p className="text-xs text-slate-500 dark:text-slate-400">
           點擊下方數據卡片可直接切換至對應投稿分頁

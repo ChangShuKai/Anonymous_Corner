@@ -11,7 +11,7 @@ import { getClientIp, getUserAgent, verifySameOrigin } from "@/lib/request";
 import { publicSubmissionSchema } from "@/lib/validation";
 
 export async function POST(req: Request) {
-  if (!verifySameOrigin(req)) {
+  if (!verifySameOrigin(req, { requireHeader: true })) {
     return NextResponse.json({ error: "請求來源不被允許" }, { status: 403 });
   }
 
@@ -28,6 +28,11 @@ export async function POST(req: Request) {
       { error: parsed.error.issues[0]?.message || "輸入資料不符合規範" },
       { status: 400 }
     );
+  }
+
+  // Reject automated bots that fill the hidden honeypot field
+  if (parsed.data.website && parsed.data.website.trim().length > 0) {
+    return NextResponse.json({ error: "請求異常" }, { status: 400 });
   }
 
   const siteRes = await query<{
@@ -119,11 +124,16 @@ export async function POST(req: Request) {
     }
   }
 
+  const nextCardRes = await query<{ next_num: number }>(
+    `SELECT COALESCE(MAX(card_number), 0) + 1 AS next_num FROM submissions`
+  );
+  const cardNumber = Number(nextCardRes.rows[0]?.next_num ?? 1);
+
   await query(
     `INSERT INTO submissions (
       id, tracking_code, nickname, category, content, content_hash,
-      source_fingerprint, status, block_reason, image_url, published_at
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      source_fingerprint, status, block_reason, image_url, card_number, published_at
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [
       submissionId,
       trackingCode,
@@ -135,6 +145,7 @@ export async function POST(req: Request) {
       status,
       blockReason,
       parsed.data.imageUrl || null,
+      cardNumber,
       status === "published" ? new Date() : null,
     ]
   );

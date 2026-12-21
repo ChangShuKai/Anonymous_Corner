@@ -106,6 +106,7 @@ export const publicSubmissionSchema = z.object({
     .max(2000)
     .transform(stripControlChars),
   imageUrl: safeImageUrlSchema.optional().or(z.literal("")),
+  website: z.string().max(100).optional(),
 });
 
 export const adminSubmissionUpdateSchema = z.object({
@@ -127,6 +128,7 @@ export const adminSubmissionUpdateSchema = z.object({
   moderationNote: z.string().trim().max(500).transform(stripControlChars).nullable().optional(),
   blockReason: z.string().trim().max(300).transform(stripControlChars).nullable().optional(),
   imageUrl: safeImageUrlSchema.nullable().optional(),
+  cardNumber: z.number().int().min(1).max(9999).optional(),
   status: z
     .enum([
       "pending_reply",

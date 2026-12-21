@@ -148,6 +148,7 @@ export default function PublicHomeClient({
   const [category, setCategory] =
     useState<(typeof CATEGORIES)[number]>("心事傾訴");
   const [content, setContent] = useState("");
+  const [website, setWebsite] = useState("");
   const [imageDataUrl, setImageDataUrl] = useState("");
   const [imageName, setImageName] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -203,6 +204,7 @@ export default function PublicHomeClient({
           category,
           content,
           imageUrl: imageDataUrl || "",
+          website,
         }),
       });
       const json = await res.json();
@@ -314,6 +316,16 @@ export default function PublicHomeClient({
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-6">
+                <input
+                  type="text"
+                  name="website"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="hidden"
+                />
                 {/* 1. 投稿分類 */}
                 <div>
                   <label className="block text-xs font-semibold tracking-wide text-neutral-500 dark:text-neutral-400 mb-2.5">

@@ -126,6 +126,23 @@ export async function ensureDbReady(): Promise<void> {
         await db.query(stmt);
       }
 
+      await db.query(
+        `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS card_number INTEGER`
+      );
+      await db.query(
+        `WITH numbered AS (
+           SELECT id,
+                  (SELECT COALESCE(MAX(card_number), 0) FROM submissions) +
+                  ROW_NUMBER() OVER (ORDER BY created_at ASC, id ASC) AS rn
+           FROM submissions
+           WHERE card_number IS NULL
+         )
+         UPDATE submissions s
+         SET card_number = numbered.rn
+         FROM numbered
+         WHERE s.id = numbered.id`
+      );
+
       // Seed singleton settings rows idempotently
       await db.query(
         `INSERT INTO homepage_config (

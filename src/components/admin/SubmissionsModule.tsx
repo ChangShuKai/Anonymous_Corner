@@ -8,6 +8,7 @@ import {
   Edit3,
   Eye,
   Image as ImageIcon,
+  Instagram,
   Loader2,
   RefreshCw,
   Search,
@@ -17,6 +18,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import BeginnerGuide from "./BeginnerGuide";
 import type { AdminFetchFn, NotifyFn, SubmissionItem } from "./types";
 
 const SUBMISSION_TABS = [
@@ -51,10 +53,12 @@ export default function SubmissionsModule({
   adminFetch,
   notify,
   initialTab = "pending_reply",
+  onOpenIgCard,
 }: {
   adminFetch: AdminFetchFn;
   notify: NotifyFn;
   initialTab?: string;
+  onOpenIgCard?: (item: SubmissionItem) => void;
 }) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
@@ -262,6 +266,10 @@ export default function SubmissionsModule({
 
   return (
     <div className="space-y-5">
+      <BeginnerGuide
+        title="投稿管理小幫手"
+        description="新進來的投稿預設在「待回覆」。可按「檢視/編輯」回覆或修改文字、點「IG 卡片」直接產出 3:4 貼文圖卡下載，或按「發布」讓內容直接出現在網站公開匿名牆。「已攔截」與「重複來源」為系統自動過濾的異常投稿。"
+      />
       {/* 7 Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         {SUBMISSION_TABS.map((tab) => {
@@ -434,8 +442,13 @@ export default function SubmissionsModule({
                         />
                       </td>
                       <td className="px-4 py-3.5 align-top whitespace-nowrap">
-                        <div className="font-mono font-semibold text-slate-900">
-                          {item.tracking_code}
+                        <div className="flex items-center gap-1.5">
+                          <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-xs font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                            #{String(item.card_number ?? 1).padStart(4, "0")}
+                          </span>
+                          <span className="font-mono font-semibold text-slate-900">
+                            {item.tracking_code}
+                          </span>
                         </div>
                         <div className="text-xs text-slate-400 mt-0.5">
                           {new Date(item.created_at).toLocaleString("zh-TW")}
@@ -488,6 +501,16 @@ export default function SubmissionsModule({
                             <Eye className="h-3.5 w-3.5" />
                             檢視/編輯
                           </button>
+                          {onOpenIgCard && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenIgCard(item)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300"
+                            >
+                              <Instagram className="h-3.5 w-3.5" />
+                              IG 卡片
+                            </button>
+                          )}
                           {item.status !== "queued" &&
                             item.status !== "published" && (
                               <button
@@ -567,6 +590,9 @@ export default function SubmissionsModule({
                         onChange={() => toggleSelect(item.id)}
                         className="h-4 w-4 rounded border-slate-300"
                       />
+                      <span className="font-mono text-xs font-bold text-indigo-600">
+                        #{String(item.card_number ?? 1).padStart(4, "0")}
+                      </span>
                       <span className="font-mono text-xs font-bold text-slate-900">
                         {item.tracking_code}
                       </span>
@@ -605,6 +631,16 @@ export default function SubmissionsModule({
                       <Edit3 className="h-3.5 w-3.5" />
                       編輯/回覆
                     </button>
+                    {onOpenIgCard && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenIgCard(item)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700"
+                      >
+                        <Instagram className="h-3.5 w-3.5" />
+                        IG 卡片
+                      </button>
+                    )}
                     {item.status !== "published" && (
                       <button
                         type="button"

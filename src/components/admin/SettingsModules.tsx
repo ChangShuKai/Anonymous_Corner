@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import BeginnerGuide from "./BeginnerGuide";
 import type { AdminFetchFn, NotifyFn } from "./types";
 
 /* ==================== 6. 網站設定 ==================== */
@@ -112,11 +113,34 @@ export function SiteSettingsModule({
     );
   }
 
+  function applySiteSample() {
+    setForm((prev) => ({
+      ...prev,
+      site_name: "匿名角落 Anonymous Corner",
+      site_tagline: "安靜傾聽每一份無法署名的心情",
+      footer_text: "Anonymous Corner",
+      max_content_length: 1000,
+      duplicate_window_minutes: 30,
+      blockedKeywordsText: "色情, 賭博, 詐騙, 代操, 暴力威脅, 個資外洩",
+      submission_enabled: true,
+      require_moderation: true,
+      maintenance_mode: false,
+    }));
+    notify("success", "已套用推薦預設設定，記得按「儲存網站設定」");
+  }
+
   return (
-    <form
-      onSubmit={handleSave}
-      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5 max-w-3xl"
-    >
+    <div className="space-y-5 max-w-3xl">
+      <BeginnerGuide
+        title="網站設定小幫手"
+        description="這裡管理網站名稱、投稿字數限制與自動過濾規則。建議保持開啟「投稿需先經管理員審核」，並在「自動攔截關鍵字」填寫不歡迎的字眼（逗號分隔）。"
+        sampleLabel="套用推薦安全預設"
+        onApplySample={applySiteSample}
+      />
+      <form
+        onSubmit={handleSave}
+        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5"
+      >
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="block text-xs font-semibold text-slate-600 mb-1.5">
@@ -256,6 +280,7 @@ export function SiteSettingsModule({
         儲存網站設定
       </button>
     </form>
+    </div>
   );
 }
 
@@ -402,6 +427,10 @@ export function SecurityModule({
 
   return (
     <div className="space-y-6 max-w-4xl">
+      <BeginnerGuide
+        title="安全設定說明"
+        description="初次接手後台建議先於下方修改管理員密碼（例如 MyCorner!2026Abc），密碼變更後會自動強制登出其他裝置。若無特殊需求，安全防護參數維持預設即可。"
+      />
       {initialPwdWarn && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <strong>安全提醒：</strong>環境變數{" "}
@@ -750,6 +779,10 @@ export function AuditLogModule({
 
   return (
     <div className="space-y-4">
+      <BeginnerGuide
+        title="操作紀錄說明"
+        description="系統會自動保存每次登入、失敗嘗試、改密碼、審核投稿與修改設定的紀錄。可使用搜尋欄輸入 IP 或帳號快速查詢異常活動。"
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 flex-1">
           <div className="relative min-w-[200px] flex-1 max-w-xs">

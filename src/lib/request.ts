@@ -2,7 +2,6 @@ import type { NextRequest } from "next/server";
 
 export function getClientIp(req: NextRequest | Request): string {
   const headers = req.headers;
-  // Vercel sets x-real-ip / x-forwarded-for reliably at the edge
   const realIp = headers.get("x-real-ip")?.trim();
   if (realIp) {
     return realIp.slice(0, 64);
@@ -18,7 +17,10 @@ export function getUserAgent(req: NextRequest | Request): string {
   return (req.headers.get("user-agent") || "unknown").slice(0, 256);
 }
 
-export function verifySameOrigin(req: NextRequest | Request): boolean {
+export function verifySameOrigin(
+  req: NextRequest | Request,
+  options: { requireHeader?: boolean } = {}
+): boolean {
   const host = req.headers.get("host")?.toLowerCase();
   if (!host) return false;
 
@@ -42,8 +44,5 @@ export function verifySameOrigin(req: NextRequest | Request): boolean {
     }
   }
 
-  // Non-browser API clients (curl / automated E2E tests) may omit Origin/Referer,
-  // while browsers ALWAYS send Origin on cross-site/same-site POST/PUT/PATCH/DELETE.
-  // CSRF token validation still protects authenticated mutations unconditionally.
-  return true;
+  return !options.requireHeader;
 }

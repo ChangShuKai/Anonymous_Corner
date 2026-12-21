@@ -1,6 +1,7 @@
 export type AdminModuleKey =
   | "dashboard"
   | "submissions"
+  | "ig_card"
   | "homepage"
   | "images"
   | "announcements"
@@ -31,6 +32,7 @@ export interface SubmissionItem {
   moderation_note: string | null;
   block_reason: string | null;
   image_url: string | null;
+  card_number: number | null;
   published_at: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;

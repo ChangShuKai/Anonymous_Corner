@@ -95,6 +95,19 @@ async function runTests() {
       "Public page must not leak prompt terminology"
     );
 
+    // Anti-curl, anti-scanner & probe path blocking checks
+    for (const cliUa of ["curl/8.5.0", "python-requests/2.31.0", "sqlmap/1.7", ""]) {
+      const cliRes = await fetch(`${BASE_URL}/api/admin/dashboard`, {
+        headers: cliUa ? { "User-Agent": cliUa } : { "User-Agent": "" },
+      });
+      assert.equal(cliRes.status, 403, `CLI/empty UA (${cliUa}) must be blocked with 403`);
+    }
+    const probeRes = await fetch(`${BASE_URL}/.env`);
+    assert.equal(probeRes.status, 403, "Sensitive probe /.env must return 403");
+    const wpProbe = await fetch(`${BASE_URL}/wp-login.php`);
+    assert.equal(wpProbe.status, 403, "Scanner probe /wp-login.php must return 403");
+    console.log("[PASS] Anti-curl, anti-scanner UA & probe path blocking");
+
     // 4. Unauthenticated access to protected admin page
     const unauthPageRes = await fetch(`${BASE_URL}/admin`, {
       redirect: "manual",
@@ -263,6 +276,36 @@ async function runTests() {
     });
     assert.equal(noCsrfRes.status, 403, "Mutation without CSRF token must return 403");
 
+    // Public submission without Origin header must be blocked (anti-curl)
+    const noOriginSub = await fetch(`${BASE_URL}/api/public/submissions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Forwarded-For": "198.51.100.75",
+      },
+      body: JSON.stringify({
+        category: "心事傾訴",
+        content: "沒有 Origin 的 curl 腳本測試。",
+      }),
+    });
+    assert.equal(noOriginSub.status, 403, "POST /api/public/submissions without Origin must return 403");
+
+    // Honeypot filled by bot must be rejected
+    const honeypotSub = await fetch(`${BASE_URL}/api/public/submissions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: BASE_URL,
+        "X-Forwarded-For": "198.51.100.75",
+      },
+      body: JSON.stringify({
+        category: "心事傾訴",
+        content: "機器人自動填寫隱藏蜜罐欄位測試。",
+        website: "https://spam-bot.invalid",
+      }),
+    });
+    assert.equal(honeypotSub.status, 400, "Filled honeypot must be rejected");
+
     // Public submission (minimalist: no nickname, valid PNG data URI) -> keyword block -> duplicate -> admin moderation
     const validPng1x1 =
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
@@ -273,6 +316,7 @@ async function runTests() {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Origin: BASE_URL,
         "X-Forwarded-For": "198.51.100.76",
       },
       body: JSON.stringify({
@@ -287,6 +331,7 @@ async function runTests() {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Origin: BASE_URL,
         "X-Forwarded-For": "198.51.100.77",
       },
       body: JSON.stringify({
@@ -310,6 +355,7 @@ async function runTests() {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Origin: BASE_URL,
         "X-Forwarded-For": "198.51.100.78",
       },
       body: JSON.stringify({
@@ -325,6 +371,7 @@ async function runTests() {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Origin: BASE_URL,
         "X-Forwarded-For": "198.51.100.77",
       },
       body: JSON.stringify({
@@ -335,7 +382,7 @@ async function runTests() {
     });
     assert.equal(pubDup.status, 201);
 
-    // Verify admin submissions tabs
+    // Verify admin submissions tabs & 4-digit card_number auto-increment
     const pendingRes = await fetch(
       `${BASE_URL}/api/admin/submissions?tab=pending_reply`,
       { headers: { Cookie: `ac_admin_sid=${sid1}` } }
@@ -344,8 +391,9 @@ async function runTests() {
     assert.equal(pendingData.tabCounts.pending_reply, 1);
     assert.equal(pendingData.tabCounts.blocked, 1);
     assert.equal(pendingData.tabCounts.duplicate, 1);
+    assert.equal(pendingData.items[0].card_number, 1);
 
-    // Publish the pending submission
+    // Publish the pending submission & update cardNumber
     const subId = pendingData.items[0].id;
     const pubPatch = await fetch(`${BASE_URL}/api/admin/submissions/${subId}`, {
       method: "PATCH",
@@ -354,9 +402,10 @@ async function runTests() {
         Cookie: `ac_admin_sid=${sid1}`,
         "X-CSRF-Token": csrf1,
       },
-      body: JSON.stringify({ action: "publish" }),
+      body: JSON.stringify({ action: "publish", cardNumber: 42 }),
     });
     assert.equal(pubPatch.status, 200);
+    assert.equal((await pubPatch.json()).item.card_number, 42);
 
     // Batch approve duplicate submission
     const dupRes = await fetch(

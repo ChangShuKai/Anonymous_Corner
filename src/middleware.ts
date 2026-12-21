@@ -1,8 +1,28 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+const BLOCKED_CLI_UA_PATTERN =
+  /^(curl|wget|httpie|python-requests|python-urllib|aiohttp|httpx|go-http-client|libwww-perl|java\/|php\/|ruby|scrapy|sqlmap|nikto|nmap|masscan|gobuster|dirbuster|ffuf|nuclei|zgrab|postmanruntime|insomnia)\b/i;
+
+const PROBE_PATH_PATTERN =
+  /(\.env|\.git|wp-admin|wp-login|wp-content|phpmyadmin|xmlrpc\.php|\.php$|\.asp$|\.aspx$|\.jsp$)/i;
+
 export function middleware(req: NextRequest) {
-  const res = NextResponse.next();
   const pathname = req.nextUrl.pathname;
+
+  // Block vulnerability scanner probe paths
+  if (PROBE_PATH_PATTERN.test(pathname)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  // Allow health probe for deployment uptime monitors; block CLI/scanner UAs everywhere else
+  if (pathname !== "/api/health") {
+    const ua = (req.headers.get("user-agent") || "").trim();
+    if (!ua || BLOCKED_CLI_UA_PATTERN.test(ua)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
+
+  const res = NextResponse.next();
 
   const isProd = process.env.NODE_ENV === "production";
   const scriptSrc = isProd

@@ -55,7 +55,7 @@ export async function GET(req: Request) {
   const [listRes, totalFilteredRes, countsRes] = await Promise.all([
     query(
       `SELECT id, tracking_code, nickname, category, content, status,
-              admin_reply, moderation_note, block_reason, image_url,
+              admin_reply, moderation_note, block_reason, image_url, card_number,
               published_at, reviewed_by, reviewed_at, created_at, updated_at
        FROM submissions
        ${whereClause}
